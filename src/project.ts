@@ -38,7 +38,6 @@ function emptyConfig(): XrouterConfig {
     // Omitted means "unpicked" — the onboarding wizard sets it, and
     // `resolveAgent` falls back to the single installed agent (or prompts).
     routing_strategy: "fastest",
-    input_optimizer: "none",
   };
 }
 
