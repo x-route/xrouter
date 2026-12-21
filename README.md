@@ -10,7 +10,7 @@ xrouter connects [ModelWorks](https://modelworks.ai) circuits to AI coding agent
 
 - **Direct from the datacenter.** Requests route straight to the high-performance datacenters actually running the model — no aggregator in the middle marking up prices. You see the exact circuit and its real price on every request, and savings pass through to you.
 - **Private by architecture.** It all runs on your machine: a localhost-only proxy, credentials on your own disk, your token never in a config file. History is local, metadata-only — no request or response bodies, ever.
-- **Cheaper by design.** A local optimizer compacts your agent's context before it hits the wire — same work, fewer billed tokens — and strategies like `cheapest` and `balanced` always pick the best-priced circuit. On long sessions the savings are big: [up to 65% lower cost](#benchmarks) on a real 81K-token agent transcript, with answer quality at parity.
+- **Cheaper by design.** Strategies like `cheapest` and `balanced` always pick the best-priced circuit, and every run is billed at the circuit's own datacenter price — no aggregator margin in the middle. Context management stays where it belongs, in your agent harness, so you keep the prompt-cache stability its compaction is built around.
 - **Transparent, not a black box.** Open source, inspectable model catalog, printable agent config (`xrouter agent opencode --print`). xrouter appends to your agent setup — it never silently replaces anything.
 
 ## Install
@@ -57,25 +57,13 @@ Under the hood, it:
 - **Routes** a model family (e.g. `deepseek-v4.1-flash`) to the best circuit using a strategy — `cheapest`, `fastest`, `balanced`, … — or pins a specific circuit
 - **Proxies** all requests through a local HTTP server that injects your auth token — so it never appears in config files or `--print` output
 - **Appends** a `modelworks` provider and the ModelWorks x.MCP server to OpenCode without removing your existing providers or plugins
-- **Records** every circuit run to the global config home `runs/` — status, cost in credits, tokens, timing — a per-run price ledger on your own disk, so what cheaper routing and the input optimizer save is measured per run, not guessed from a vendor's aggregate dashboard (`xrouter agent history`, `xrouter wallet`)
+- **Records** every circuit run to the global config home `runs/` — status, cost in credits, tokens, timing — a per-run price ledger on your own disk, so what cheaper routing saves is measured per run, not guessed from a vendor's aggregate dashboard (`xrouter agent history`, `xrouter wallet`)
 
 ## xrouter vs OpenRouter
 
 - **They're a middleman.** OpenRouter sits between you and the providers, routes where the margin works for them, and you can't see which provider actually served you or at what real price. When a route costs less than what you're charged, the difference stays with the router — savings only reach you when they decide to share them.
 - **We route straight to the source.** ModelWorks circuits are compute repos set up by the datacenter operators themselves. xrouter connects directly to the machines running the model — the price you see is the operator's own price, and any saving passes through to you.
 - **Every request is auditable.** You see which circuit served each turn, what it cost, and the tokens it billed — in a local ledger on your own disk.
-
-## Benchmarks
-
-Measured, not promised — run against the live DeepSeek V4.1 Flash circuit with a real ~81K-token agent transcript. Full harness and methodology: [benchmarks/](benchmarks/README.md).
-
-| Variant | Tokens sent | List cost | Saving |
-| --- | --- | --- | --- |
-| Raw transcript | 80,964 | $0.89 | — |
-| + llmtrim (lossless trim) | 73,584 | $0.87 | −1.5% |
-| + context optimizer | **25,688** | **$0.31** | **−65%** |
-
-The context optimizer froze the session's settled history into 25 compartments and served a 68% smaller body. Answer quality held at the model's own nondeterminism baseline (token-overlap 0.245 vs 0.249 — raw re-asked the same question twice), so the compaction lost nothing the answer needed. Below the compaction trigger, xrouter honestly serves the raw shape and claims nothing. Wallet debits reconciled to the cent.
 
 ## First-run setup
 
@@ -190,7 +178,7 @@ xrouter keeps everything in a single global config home — `~/.config/xrouter/`
 
 ```
 ~/.config/xrouter/
-├── config.json      # default_agent, routing_strategy, input_optimizer, default_circuit
+├── config.json      # default_agent, routing_strategy, default_circuit
 ├── state.json       # last_agent
 ├── runs/            # circuit run records (metadata only)
 ├── debug.log        # verbose proxy logging (xrouter --debug)
@@ -198,7 +186,7 @@ xrouter keeps everything in a single global config home — `~/.config/xrouter/`
 └── client.json      # OAuth client registration
 ```
 
-Nothing is written to the current working directory — run `xrouter` from anywhere. `config.json` holds the default agent, `routing_strategy` (default `fastest`), `input_optimizer` (default `none`), and an optional `default_circuit` (circuit UID) for advanced users who want a specific starting model. If `default_circuit` is unset, `xrouter` starts the manifest's default family router (`Auto Route`). `runs/` contains one JSON file per circuit run — metadata only (run UID, circuit, caller, status, cost, tokens, timing), no request or response bodies.
+Nothing is written to the current working directory — run `xrouter` from anywhere. `config.json` holds the default agent, `routing_strategy` (default `fastest`), and an optional `default_circuit` (circuit UID) for advanced users who want a specific starting model. If `default_circuit` is unset, `xrouter` starts the manifest's default family router (`Auto Route`). `runs/` contains one JSON file per circuit run — metadata only (run UID, circuit, caller, status, cost, tokens, timing), no request or response bodies.
 
 Bare `xrouter` auto-creates the config home on first run and works with defaults, but `xrouter init` is the way to log in and pick your defaults. Use `xrouter init --force` to reset config and state and re-run the wizard.
 
@@ -245,17 +233,10 @@ xrouter config unset default_circuit       # back to Auto Route
 | `default_agent` | an installed agent (`xrouter agent list`) | picked interactively |
 | `default_circuit` | a circuit UID (`xrouter models set`) | Auto Route |
 | `routing_strategy` | `balanced` `cheapest` `fastest` `reliable` `weighted` `random` `round-robin` | `fastest` |
-| `input_optimizer` | `none` `llmtrim` | `none` |
 
 `xrouter config set` validates before writing — an unknown agent, circuit, or enum value is rejected with the valid choices (and a did-you-mean for typos) instead of corrupting the config. A hand-edited `config.json` that no longer parses produces an actionable error naming the file, not a stack trace; unknown keys are dropped with a warning.
 
-### Input optimizer
-
-Set `input_optimizer` in the global `config.json` (or run `xrouter config set input_optimizer llmtrim`) to optimize request bodies before they are sent to the selected circuit:
-
-`llmtrim` runs locally through its WebAssembly build; no separate install, daemon, or network call is needed. It uses llmtrim's `safe` preset, which is **input-only**: it performs deterministic, lossless transforms (for example compacting JSON into TOON format) without injecting output-shaping instructions. The WASM asset is bundled with xrouter, so the curl installer remains self-contained.
-
-Optimization is applied only to circuit/adaptor query requests, after model routing. Any optimizer failure leaves the original request untouched.
+xrouter does not manage your agent's context: it routes, bills, and records, and request bodies are forwarded untouched. Context management belongs to your agent harness — its built-in compaction, or a plugin you install there. The former `input_optimizer` / `context_optimizer` config keys are gone; if your `config.json` still has them, `xrouter` ignores them with a notice and you can delete them.
 
 ### Credentials
 
@@ -289,9 +270,8 @@ npm test           # node:test + node:assert, zero deps
 node dist/bin.js --help
 ```
 
-Runtime dependencies are `commander` (CLI parsing), `ora` (login spinner), and
-`@llmtrim/js` (optional input optimization). `dist/bin.js` and the llmtrim WASM
-asset are bundled into `dist/`, so the curl installer is self-contained and
+Runtime dependencies are `commander` (CLI parsing) and `ora` (login spinner).
+`dist/bin.js` is bundled into `dist/`, so the curl installer is self-contained and
 doesn't need `node_modules`. TypeScript strict mode. ESM.
 
 CLI design rules live in [STYLEGUIDE.md](STYLEGUIDE.md) — a xrouter-specific

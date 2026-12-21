@@ -48,7 +48,6 @@ test("initProject: config has version and routing defaults, no circuits", () => 
     // default_agent is omitted until picked (onboarding wizard or agent set).
     assert.equal(config.default_agent, undefined);
     assert.equal(config.routing_strategy, "fastest");
-    assert.equal(config.input_optimizer, "none");
     assert.equal(config.default_circuit, undefined);
     assert.equal("circuits" in config, false);
   } finally {
@@ -148,7 +147,6 @@ test("readConfig: drops legacy circuits arrays", () => {
     version: 1,
     default_agent: "opencode",
     routing_strategy: "fastest",
-    input_optimizer: "none",
     circuits: [{ circuit_uid: "c-old" }],
   });
   try {

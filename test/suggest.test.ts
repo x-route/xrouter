@@ -87,11 +87,11 @@ test("suggestCommand: distance within 2 is suggested", () => {
   assert.equal(suggestCommand("agnt", TOP_LEVEL_COMMANDS), "agent");
 });
 
-test("TOP_LEVEL_COMMANDS: includes the context command group", () => {
-  // main()'s argv pre-scan must accept `xrouter context ...` before the
-  // commander dispatch, otherwise the group is unreachable from the CLI.
-  assert.ok(TOP_LEVEL_COMMANDS.includes("context"));
-  assert.equal(suggestCommand("cntext", TOP_LEVEL_COMMANDS), "context");
+test("TOP_LEVEL_COMMANDS: the removed context group is gone", () => {
+  // `xrouter context ...` must now hit main()'s unknown-command pre-scan
+  // with a did-you-mean, not fall through to the bare-launch action.
+  assert.equal(TOP_LEVEL_COMMANDS.includes("context"), false);
+  assert.equal(suggestCommand("context", TOP_LEVEL_COMMANDS), null);
 });
 
 test("suggestCommand: far tokens get no suggestion", () => {
