@@ -54,10 +54,10 @@ Under the hood, it:
 
 - **Authenticates** via OAuth (browser-based login to your ModelWorks account)
 - **Bundles a catalog** of models and circuits — no per-project setup required
-- **Routes** a model family (e.g. `deepseek-v4.1-flash`) to the best circuit using a strategy — `cheapest`, `fastest`, `balanced`, … — or pins a specific circuit
+- **Routes** a model family (e.g. `deepseek-v4.1-flash`) to the best circuit for your usage using a strategy — `optimal` (default), `cheapest`, `fastest`, `balanced`, … — or pins a specific circuit
 - **Proxies** all requests through a local HTTP server that injects your auth token — so it never appears in config files or `--print` output
 - **Appends** a `modelworks` provider and the ModelWorks x.MCP server to OpenCode without removing your existing providers or plugins
-- **Records** every circuit run to the global config home `runs/` — status, cost in credits, tokens, timing — a per-run price ledger on your own disk, so what cheaper routing saves is measured per run, not guessed from a vendor's aggregate dashboard (`xrouter agent history`, `xrouter wallet`)
+- **Records** every circuit run and routing miss to the global config home's metrics ledger — status, cost in credits, tokens, timing — a per-run price ledger on your own disk, so what cheaper routing saves is measured per run, not guessed from a vendor's aggregate dashboard (`xrouter agent history`, `xrouter metrics`, `xrouter wallet`)
 
 ## xrouter vs OpenRouter
 
@@ -114,6 +114,10 @@ xrouter wallet transactions describe <id>  Full detail for one transaction, incl
 xrouter wallet reload [product_id]         Buy a credit pack — saved card, or Stripe
                                          checkout in your browser
 
+xrouter metrics                             Totals (runs, misses, credits spent),
+                                         usage profile, per-circuit health
+xrouter --json metrics                    Same, as JSON
+
 xrouter config list                        Every config key, its effective value, and the
                                           config file path
 xrouter config get <key>                   Print one key's value
@@ -157,16 +161,19 @@ The injected config contains **no secrets** — only `localhost` URLs with ephem
 
 ### Routing strategies
 
-Auto Route picks a running circuit in the family using `routing_strategy` from the global `config.json`:
+Auto Route picks a valid circuit in the family, then orders the candidates using `routing_strategy` from the global `config.json`:
 
-- `fastest` (default) — lowest observed latency, then highest tokens/sec
+- `optimal` (default) — validity first, then the lowest **expected cost for your own usage**: xrouter prices each circuit against your local metrics (average input/output tokens from your recent runs, plus the current request's size), so a cheap-input circuit wins for long-context sessions and a cheap-output one wins when you generate a lot
 - `balanced` — weighted blend of price, latency, and reliability
-- `cheapest` — lowest token price
+- `cheapest` — lowest expected cost for your usage profile
+- `fastest` — lowest observed latency, then highest tokens/sec
 - `reliable` — prefer green availability, then lowest error rate and price
 - `weighted` — weighted random by manifest weight
 - `random` / `round-robin`
 
-Only circuits with a RUNNING primary version are eligible. A circuit is temporarily benched after repeated failures.
+Only circuits with a RUNNING primary version are eligible. Circuits that failed recently, or that the platform flags as unhealthy, are demoted to the failover tail — kept, never dropped, so a request still finds a valid circuit. Benching is derived from the local metrics ledger and survives restarts.
+
+See what the router sees: `xrouter metrics` — total runs, misses, credits spent (local ledger), your usage profile, and per-circuit health.
 
 ### What gets injected
 
@@ -180,13 +187,14 @@ xrouter keeps everything in a single global config home — `~/.config/xrouter/`
 ~/.config/xrouter/
 ├── config.json      # default_agent, routing_strategy, default_circuit
 ├── state.json       # last_agent
-├── runs/            # circuit run records (metadata only)
+├── metrics/         # the routing-stats ledger (runs, misses, usage profile)
+├── runs/            # legacy per-run files (imported into metrics/, then read-only)
 ├── debug.log        # verbose proxy logging (xrouter --debug)
 ├── credentials.json # OAuth tokens (auth login)
 └── client.json      # OAuth client registration
 ```
 
-Nothing is written to the current working directory — run `xrouter` from anywhere. `config.json` holds the default agent, `routing_strategy` (default `fastest`), and an optional `default_circuit` (circuit UID) for advanced users who want a specific starting model. If `default_circuit` is unset, `xrouter` starts the manifest's default family router (`Auto Route`). `runs/` contains one JSON file per circuit run — metadata only (run UID, circuit, caller, status, cost, tokens, timing), no request or response bodies.
+Nothing is written to the current working directory — run `xrouter` from anywhere. `config.json` holds the default agent, `routing_strategy` (default `optimal`), and an optional `default_circuit` (circuit UID) for advanced users who want a specific starting model. If `default_circuit` is unset, `xrouter` starts the manifest's default family router (`Auto Route`). `metrics/events.jsonl` is the single source of truth for routing stats — one line per circuit run (metadata only: run UID, circuit, status, cost, tokens, timing) and one per routing miss — no request or response bodies, ever. Legacy per-run files under `runs/` are imported into the ledger once and left as a read-only backup.
 
 Bare `xrouter` auto-creates the config home on first run and works with defaults, but `xrouter init` is the way to log in and pick your defaults. Use `xrouter init --force` to reset config and state and re-run the wizard.
 
@@ -232,7 +240,7 @@ xrouter config unset default_circuit       # back to Auto Route
 | --- | --- | --- |
 | `default_agent` | an installed agent (`xrouter agent list`) | picked interactively |
 | `default_circuit` | a circuit UID (`xrouter models set`) | Auto Route |
-| `routing_strategy` | `balanced` `cheapest` `fastest` `reliable` `weighted` `random` `round-robin` | `fastest` |
+| `routing_strategy` | `optimal` `balanced` `cheapest` `fastest` `reliable` `weighted` `random` `round-robin` | `optimal` |
 
 `xrouter config set` validates before writing — an unknown agent, circuit, or enum value is rejected with the valid choices (and a did-you-mean for typos) instead of corrupting the config. A hand-edited `config.json` that no longer parses produces an actionable error naming the file, not a stack trace; unknown keys are dropped with a warning.
 

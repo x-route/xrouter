@@ -1,27 +1,27 @@
 /**
- * Run history — save and list circuit run records locally.
+ * Run history — the ledger-backed view of past circuit runs.
  *
- * After each circuit request through the proxy, the run UID (from the
- * `X-Circuit-Run-Uid` response header) is used to fetch the full run
- * record from the API and save it as a JSON file under the xrouter config
- * home's `runs/` directory.
- * These files are committed to the repo (team-shared).
+ * Run records are appended to the metrics ledger (`metrics/events.jsonl`)
+ * after each circuit request completes; the run uid (from the
+ * `X-Circuit-Run-Uid` response header) is used to fetch the full record
+ * from the API first. The legacy per-run files under `runs/` are imported
+ * once into the ledger and never written again.
  *
  * @module
  */
 
-import fs from "node:fs";
 import path from "node:path";
 
 import type { Credentials, RunRecord, RunCircuitInfo } from "./types.js";
 import { xrouterDir } from "./project.js";
+import { ensureImported, readEvents, type RunEvent } from "./metrics.js";
 
-/** Path to the `runs/` directory in the xrouter config home. */
+/** Path to the `runs/` directory in the xrouter config home (legacy). */
 export function runsDir(): string {
   return path.join(xrouterDir(), "runs");
 }
 
-/** Path to a single run file. */
+/** Path of a single legacy run file. */
 export function runFilePath(runUid: string): string {
   return path.join(runsDir(), `${runUid}.json`);
 }
@@ -127,50 +127,47 @@ export async function fetchRunFromApi(
   return null;
 }
 
-/** Save a run record to `runs/cr-xxx.json` in the xrouter config home. */
-export function saveRunRecord(record: RunRecord): void {
-  const dir = runsDir();
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(
-    runFilePath(record.run_uid),
-    JSON.stringify(record, null, 2) + "\n",
-  );
-}
-
 /**
  * List all run records, sorted by `created_at` descending.
  *
- * Reads every `*.json` file in the config home's `runs/` and parses them.
- * Returns an empty array if the directory doesn't exist.
+ * Reads `run` events from the metrics ledger (importing the legacy
+ * `runs/*.json` files once, first). Returns an empty array when nothing
+ * has been recorded yet.
  */
 export function listRunRecords(): RunRecord[] {
-  const dir = runsDir();
-  if (!fs.existsSync(dir)) return [];
+  ensureImported();
+  return readEvents()
+    .filter((e): e is RunEvent => e.type === "run")
+    .map(eventToRecord)
+    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
+}
 
-  const records: RunRecord[] = [];
-  for (const file of fs.readdirSync(dir)) {
-    if (!file.endsWith(".json")) continue;
-    try {
-      const raw = fs.readFileSync(path.join(dir, file), "utf8");
-      records.push(JSON.parse(raw) as RunRecord);
-    } catch {
-      // Skip malformed files.
-    }
-  }
-
-  records.sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
-  return records;
+/** Strip the ledger envelope fields from a run event. */
+function eventToRecord(event: RunEvent): RunRecord {
+  return {
+    run_uid: event.run_uid,
+    circuit_uid: event.circuit_uid,
+    circuit_name: event.circuit_name,
+    owner_username: event.owner_username,
+    caller_username: event.caller_username,
+    version_uid: event.version_uid,
+    status: event.status,
+    created_at: event.created_at,
+    completed_at: event.completed_at,
+    duration_ms: event.duration_ms,
+    cost_credits: event.cost_credits,
+    input_tokens: event.input_tokens,
+    output_tokens: event.output_tokens,
+  };
 }
 
 /** Get a single run record by UID, or `null` if not found. */
 export function getRunRecord(runUid: string): RunRecord | null {
-  const file = runFilePath(runUid);
-  try {
-    const raw = fs.readFileSync(file, "utf8");
-    return JSON.parse(raw) as RunRecord;
-  } catch {
-    return null;
-  }
+  ensureImported();
+  const event = readEvents().find(
+    (e) => e.type === "run" && e.run_uid === runUid,
+  );
+  return event ? eventToRecord(event as RunEvent) : null;
 }
 
 function sleep(ms: number): Promise<void> {

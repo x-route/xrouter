@@ -30,6 +30,7 @@ export interface ClientRegistration {
 // ---------------------------------------------------------------------------
 
 export type RoutingStrategy =
+  | "optimal"
   | "balanced"
   | "cheapest"
   | "fastest"
@@ -235,6 +236,8 @@ export interface ProxyRouteTarget {
   version_uid: string;
   adaptor_uid: string;
   model_id: string;
+  /** Circuit version state at catalog resolution (e.g. `RUNNING`). */
+  version_state?: string;
 }
 
 export interface ProxyRoutePlan {
@@ -244,11 +247,21 @@ export interface ProxyRoutePlan {
   targets: ProxyRouteTarget[];
 }
 
+/** Hint describing the request being routed (drives profile-aware pricing). */
+export interface ProxyRouteHint {
+  /** Approximate input tokens of the request body (bytes/4 heuristic). */
+  approxInputTokens: number;
+}
+
 /** Resolves an OpenCode model key into upstream circuit adaptor targets. */
 export interface ProxyRouter {
-  resolve(model: string): Promise<ProxyRoutePlan | null>;
-  /** Report an upstream outcome so the router can bench failing circuits. */
-  report?(circuitUid: string, ok: boolean): void;
+  resolve(model: string, hint?: ProxyRouteHint): Promise<ProxyRoutePlan | null>;
+  /**
+   * Report an upstream outcome so the router can bench failing circuits
+   * and record the miss; `reason` (`http_429` | `http_5xx` | `sse_error` |
+   * `connection`) feeds the metrics ledger.
+   */
+  report?(circuitUid: string, ok: boolean, reason?: string): void;
 }
 
 export interface ProxyHandle {
@@ -267,7 +280,13 @@ export interface ProxyOptions {
   router?: ProxyRouter;
   onLog?: (method: string, path: string, status: number) => void;
   onDebug?: (entry: string) => void;
-  onRunComplete?: (runUid: string) => void;
+  /**
+   * Fired when a run completes (stream end, or immediately for a bodyless
+   * response) with the run uid and the index of the candidate that served
+   * (0 = first choice; >0 = a failover won). The consumer appends the run
+   * event to the metrics ledger after fetching the full record.
+   */
+  onRunComplete?: (runUid: string, servedIndex: number) => void;
 }
 
 // ---------------------------------------------------------------------------

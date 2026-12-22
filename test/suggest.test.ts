@@ -94,6 +94,11 @@ test("TOP_LEVEL_COMMANDS: the removed context group is gone", () => {
   assert.equal(suggestCommand("context", TOP_LEVEL_COMMANDS), null);
 });
 
+test("TOP_LEVEL_COMMANDS: includes the metrics command", () => {
+  assert.ok(TOP_LEVEL_COMMANDS.includes("metrics"));
+  assert.equal(suggestCommand("metric", TOP_LEVEL_COMMANDS), "metrics");
+});
+
 test("suggestCommand: far tokens get no suggestion", () => {
   assert.equal(suggestCommand("zzzzzz", TOP_LEVEL_COMMANDS), null);
   assert.equal(suggestCommand("", TOP_LEVEL_COMMANDS), null);

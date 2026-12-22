@@ -43,7 +43,7 @@ test("validateConfigValue: version is read-only", () => {
 });
 
 test("validateConfigValue: routing_strategy accepts all enum values", () => {
-  for (const value of ["balanced", "cheapest", "fastest", "reliable", "weighted", "random", "round-robin"]) {
+  for (const value of ["optimal", "balanced", "cheapest", "fastest", "reliable", "weighted", "random", "round-robin"]) {
     assert.equal(validateConfigValue("routing_strategy", value), null);
   }
 });
@@ -53,7 +53,7 @@ test("validateConfigValue: routing_strategy typo → did-you-mean", () => {
   assert.ok(err);
   assert.match(err, /not a valid routing strategy/);
   assert.match(err, /Did you mean 'fastest'/);
-  assert.match(err, /Valid values: balanced, cheapest, fastest/);
+  assert.match(err, /Valid values: optimal, balanced, cheapest, fastest/);
 });
 
 test("validateConfigValue: removed context-management keys are refused with the removal notice", () => {
@@ -110,7 +110,7 @@ test("CONFIG_KEYS: every key is listed in CONFIG_KEY_NAMES, version read-only", 
     "zdr_only",
   ]);
   assert.equal(CONFIG_KEYS.version.readonly, true);
-  assert.equal(CONFIG_KEYS.routing_strategy.default, "fastest");
+  assert.equal(CONFIG_KEYS.routing_strategy.default, "optimal");
   assert.equal(CONFIG_KEYS.zdr_only.default, "false");
   assert.equal(CONFIG_KEYS.default_agent.default, undefined);
 });
@@ -139,7 +139,7 @@ test("normalizeConfig: version defaults to 1 when absent", () => {
 test("normalizeConfig: invalid enum value throws with valid values", () => {
   assert.throws(
     () => normalizeConfig({ version: 1, routing_strategy: "speedy" } as never),
-    /not a valid routing strategy[\s\S]*Valid values: balanced, cheapest, fastest/,
+    /not a valid routing strategy[\s\S]*Valid values: optimal, balanced, cheapest, fastest/,
   );
 });
 
@@ -236,7 +236,7 @@ test("readConfig: out-of-enum value → error listing valid values, exit 1", () 
     assert.ok(error instanceof Error);
     const out = stderr.join("\n");
     assert.match(out, /routing strategy/);
-    assert.match(out, /Valid values: balanced, cheapest, fastest/);
+    assert.match(out, /Valid values: optimal, balanced, cheapest, fastest/);
     assert.match(out, /xrouter init --force/);
   } finally {
     cleanup();

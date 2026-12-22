@@ -18,7 +18,14 @@ import {
   resolveDefaultModel as resolveCatalogDefaultModel,
   usdPerMillion,
 } from "../catalog.js";
-import { fetchRunFromApi, saveRunRecord } from "../history.js";
+import { fetchRunFromApi } from "../history.js";
+import {
+  appendMiss,
+  appendRunRecord,
+  ensureImported,
+  isBenched as isLedgerBenched,
+  usageProfile,
+} from "../metrics.js";
 import { startProxy } from "../proxy.js";
 import { CatalogRouter } from "../router.js";
 import type {
@@ -319,10 +326,35 @@ export async function runOpenCodeSession(
   }
 
   const zdrOnly = ctx.config.zdr_only === true;
+
+  // Metrics ledger — the single source of truth for routing stats. Import
+  // legacy run files once (idempotent), then derive the usage profile that
+  // drives `optimal` pricing and wire the ledger-backed router hooks.
+  const familyOfCircuit = new Map<string, string>();
+  for (const family of ctx.catalog.families) {
+    for (const circuit of family.circuits) {
+      familyOfCircuit.set(circuit.circuit_uid, family.id);
+    }
+  }
+  const resolveFamily = (circuitUid: string): string | null =>
+    familyOfCircuit.get(circuitUid) ?? null;
+  ensureImported(resolveFamily);
+  const profile = usageProfile();
+
   const router = new CatalogRouter(
     ctx.catalog,
-    ctx.config.routing_strategy ?? "fastest",
+    ctx.config.routing_strategy ?? "optimal",
     zdrOnly,
+    {
+      profile,
+      isBenched: (uid) => isLedgerBenched(uid),
+      onMiss: (uid, reason) =>
+        appendMiss({
+          circuit_uid: uid,
+          family_id: resolveFamily(uid),
+          reason,
+        }),
+    },
   );
   if (zdrOnly) {
     // zdr_only guarantees privacy at the cost of availability: warn
@@ -358,7 +390,7 @@ export async function runOpenCodeSession(
     onDebug: opts.debug ? (entry: string) => writeDebug(entry) : undefined,
     onRunComplete: opts.print
       ? undefined
-      : (runUid: string) => {
+      : (runUid: string, servedIndex: number) => {
           void (async () => {
             try {
               const creds = loadCredentials();
@@ -370,7 +402,12 @@ export async function runOpenCodeSession(
                 runLookup,
                 callerUsername,
               );
-              if (record) saveRunRecord(record);
+              if (record) {
+                appendRunRecord(record, {
+                  family_id: resolveFamily(record.circuit_uid),
+                  served_index: servedIndex,
+                });
+              }
             } catch {
               // Silent — don't crash the proxy on history save failures.
             }
