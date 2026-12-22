@@ -18,6 +18,7 @@ import type { XrouterConfig } from "./types.js";
 
 /** Valid `routing_strategy` values. */
 export const ROUTING_STRATEGIES: readonly string[] = [
+  "optimal",
   "balanced",
   "cheapest",
   "fastest",
@@ -75,7 +76,7 @@ export const CONFIG_KEYS: Record<string, ConfigKeyInfo> = {
     description: "Default model circuit UID (unset = Auto Route)",
   },
   routing_strategy: {
-    default: "fastest",
+    default: "optimal",
     description: "How circuits are picked: " + ROUTING_STRATEGIES.join(", "),
   },
   zdr_only: {

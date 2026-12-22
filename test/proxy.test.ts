@@ -569,3 +569,187 @@ test("proxy: adaptor query bodies are forwarded byte-identical (no optimizer)", 
     upstream.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Metrics wiring: miss reasons, routing hint, served index
+// ---------------------------------------------------------------------------
+
+function familyPlan() {
+  return {
+    model: "family",
+    targets: [
+      {
+        circuit_uid: "c-429",
+        version_uid: "cv-1",
+        adaptor_uid: "ca-429",
+        model_id: "family/alice/a",
+      },
+      {
+        circuit_uid: "c-500",
+        version_uid: "cv-2",
+        adaptor_uid: "ca-500",
+        model_id: "family/alice/b",
+      },
+      {
+        circuit_uid: "c-sse",
+        version_uid: "cv-3",
+        adaptor_uid: "ca-sse",
+        model_id: "family/alice/c",
+      },
+      {
+        circuit_uid: "c-good",
+        version_uid: "cv-4",
+        adaptor_uid: "ca-good",
+        model_id: "family/alice/d",
+      },
+    ],
+  };
+}
+
+test("proxy: reports each failover reason and the serving index", async () => {
+  const reports: Array<{ uid: string; ok: boolean; reason?: string }> = [];
+  const completions: Array<{ uid: string; servedIndex: number }> = [];
+  const upstream = await startUpstream((req, res) => {
+    if (req.url?.includes("ca-429")) {
+      res.statusCode = 429;
+      res.end("rate limited");
+      return;
+    }
+    if (req.url?.includes("ca-500")) {
+      res.statusCode = 500;
+      res.end("boom");
+      return;
+    }
+    if (req.url?.includes("ca-sse")) {
+      res.setHeader("content-type", "text/event-stream");
+      res.end('data: {"error":"circuit down"}\n\n');
+      return;
+    }
+    res.setHeader("content-type", "text/event-stream");
+    res.setHeader("x-circuit-run-uid", "cr-metrics-test");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => familyPlan(),
+        report: (uid, ok, reason) => reports.push({ uid, ok, reason }),
+      },
+      onRunComplete: (uid, servedIndex) => completions.push({ uid, servedIndex }),
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            model: "family",
+            messages: [{ role: "user", content: "hi" }],
+          }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      assert.deepEqual(reports, [
+        { uid: "c-429", ok: false, reason: "http_429" },
+        { uid: "c-500", ok: false, reason: "http_5xx" },
+        { uid: "c-sse", ok: false, reason: "sse_error" },
+        { uid: "c-good", ok: true, reason: undefined },
+      ]);
+      // The fourth candidate served → index 3 (0-based).
+      assert.deepEqual(completions, [{ uid: "cr-metrics-test", servedIndex: 3 }]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: a connection failure reports a connection miss", async () => {
+  const reports: Array<{ uid: string; ok: boolean; reason?: string }> = [];
+  // Grab a port that is guaranteed closed.
+  const probe = http.createServer(() => {});
+  const closedPort: number = await new Promise((resolve) => {
+    probe.listen(0, "127.0.0.1", () => {
+      const addr = probe.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+      probe.close(() => resolve(port));
+    });
+  });
+
+  const proxy = await startProxy({
+    apiBase: `http://localhost:${closedPort}`,
+    getAccessToken: () => "tok",
+    refreshToken: async () => false,
+    router: {
+      resolve: async () => familyPlan(),
+      report: (uid, ok, reason) => reports.push({ uid, ok, reason }),
+    },
+  });
+
+  try {
+    await fetch(
+      `http://localhost:${proxy.port}/router/query/chat/completions`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          model: "family",
+          messages: [{ role: "user", content: "hi" }],
+        }),
+        headers: { "content-type": "application/json" },
+      },
+    );
+  } catch {
+    // Every candidate failed — the proxy returns 502; the fetch resolves.
+  }
+  assert.ok(reports.length >= 1);
+  assert.equal(reports[0].uid, "c-429");
+  assert.equal(reports[0].reason, "connection");
+  proxy.close();
+});
+
+test("proxy: passes the approx-input-tokens hint to the router", async () => {
+  let capturedHint: { approxInputTokens: number } | undefined;
+  const upstream = await startUpstream((req, res) => {
+    res.setHeader("content-type", "text/event-stream");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async (_model, hint) => {
+          capturedHint = hint;
+          return familyPlan();
+        },
+      },
+    });
+
+    try {
+      const body = JSON.stringify({
+        model: "family",
+        messages: [{ role: "user", content: "hi" }],
+      });
+      await fetch(`http://localhost:${proxy.port}/router/query/chat/completions`, {
+        method: "POST",
+        body,
+        headers: { "content-type": "application/json" },
+      });
+      assert.ok(capturedHint, "resolve must receive the hint");
+      assert.equal(capturedHint!.approxInputTokens, Math.ceil(body.length / 4));
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});

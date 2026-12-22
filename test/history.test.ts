@@ -3,13 +3,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 import {
-  saveRunRecord,
   listRunRecords,
   getRunRecord,
   fetchRunFromApi,
   runsDir,
   runFilePath,
 } from "../src/history.js";
+import {
+  appendRunRecord,
+  importLegacyRuns,
+  readEvents,
+} from "../src/metrics.js";
 import type { RunRecord, Credentials, RunCircuitInfo } from "../src/types.js";
 import { withTempConfigHome } from "./helpers.js";
 
@@ -49,20 +53,23 @@ const testCircuits: Record<string, RunCircuitInfo> = {
 };
 
 // ---------------------------------------------------------------------------
-// saveRunRecord / getRunRecord / listRunRecords
+// appendRunRecord / getRunRecord / listRunRecords (ledger-backed)
 // ---------------------------------------------------------------------------
 
-test("saveRunRecord: writes a JSON file to runs/ in the config home", () => {
+test("appendRunRecord: lands a run event in the metrics ledger", () => {
   const { cleanup } = withTempConfigHome();
   try {
     const record = makeRunRecord();
-    saveRunRecord(record);
-    const file = runFilePath("cr-test123");
-    assert.ok(fs.existsSync(file));
-    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
-    assert.equal(saved.run_uid, "cr-test123");
-    assert.equal(saved.circuit_name, "test-circuit");
-    assert.equal(saved.cost_credits, 0.05);
+    appendRunRecord(record, { family_id: "f-test", served_index: 0 });
+    const events = readEvents();
+    assert.equal(events.length, 1);
+    assert.equal(events[0].type, "run");
+    const run = events[0];
+    assert.equal(run.run_uid, "cr-test123");
+    assert.equal(run.circuit_name, "test-circuit");
+    assert.equal(run.cost_credits, 0.05);
+    assert.equal(run.family_id, "f-test");
+    assert.equal(run.served_index, 0);
   } finally {
     cleanup();
   }
@@ -72,8 +79,9 @@ test("getRunRecord: returns the record if it exists", () => {
   const { cleanup } = withTempConfigHome();
   try {
     const record = makeRunRecord();
-    saveRunRecord(record);
+    appendRunRecord(record, { family_id: null, served_index: 0 });
     const fetched = getRunRecord("cr-test123");
+    // Same shape as the old per-file records — no ledger envelope fields.
     assert.deepEqual(fetched, record);
   } finally {
     cleanup();
@@ -92,9 +100,9 @@ test("getRunRecord: returns null if not found", () => {
 test("listRunRecords: returns all records sorted by created_at desc", () => {
   const { cleanup } = withTempConfigHome();
   try {
-    saveRunRecord(makeRunRecord({ run_uid: "cr-1", created_at: "2026-10-20T00:00:00Z" }));
-    saveRunRecord(makeRunRecord({ run_uid: "cr-2", created_at: "2026-10-21T00:00:00Z" }));
-    saveRunRecord(makeRunRecord({ run_uid: "cr-3", created_at: "2026-10-19T00:00:00Z" }));
+    appendRunRecord(makeRunRecord({ run_uid: "cr-1", created_at: "2026-10-20T00:00:00Z" }), { family_id: null, served_index: 0 });
+    appendRunRecord(makeRunRecord({ run_uid: "cr-2", created_at: "2026-10-21T00:00:00Z" }), { family_id: null, served_index: 1 });
+    appendRunRecord(makeRunRecord({ run_uid: "cr-3", created_at: "2026-10-19T00:00:00Z" }), { family_id: null, served_index: 0 });
 
     const records = listRunRecords();
     assert.equal(records.length, 3);
@@ -107,7 +115,7 @@ test("listRunRecords: returns all records sorted by created_at desc", () => {
   }
 });
 
-test("listRunRecords: returns empty array if runs/ doesn't exist", () => {
+test("listRunRecords: returns empty array when nothing is recorded", () => {
   const { cleanup } = withTempConfigHome();
   try {
     assert.deepEqual(listRunRecords(), []);
@@ -116,13 +124,43 @@ test("listRunRecords: returns empty array if runs/ doesn't exist", () => {
   }
 });
 
-test("saveRunRecord: creates runs/ directory if missing", () => {
+test("legacy runs/ files import once into the ledger, history reads them identically", () => {
   const { cleanup } = withTempConfigHome();
   try {
-    assert.ok(!fs.existsSync(runsDir()));
-    saveRunRecord(makeRunRecord());
-    assert.ok(fs.existsSync(runsDir()));
-    assert.ok(fs.existsSync(runFilePath("cr-test123")));
+    // Hand-write the legacy per-file format.
+    fs.mkdirSync(runsDir(), { recursive: true });
+    const legacy = makeRunRecord();
+    fs.writeFileSync(
+      runFilePath(legacy.run_uid),
+      JSON.stringify(legacy, null, 2) + "\n",
+    );
+
+    const first = importLegacyRuns();
+    assert.equal(first.imported, 1);
+    // Idempotent: a second import skips the already-present run.
+    const second = importLegacyRuns();
+    assert.equal(second.imported, 0);
+    assert.equal(second.skipped, 1);
+
+    // History reads the imported run with the legacy shape.
+    assert.deepEqual(getRunRecord("cr-test123"), legacy);
+    assert.equal(listRunRecords().length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test("legacy import: corrupted files are skipped, runs/ untouched", () => {
+  const { cleanup } = withTempConfigHome();
+  try {
+    fs.mkdirSync(runsDir(), { recursive: true });
+    fs.writeFileSync(runFilePath("cr-good"), JSON.stringify(makeRunRecord({ run_uid: "cr-good" })) + "\n");
+    fs.writeFileSync(runFilePath("cr-bad"), "{not json");
+    const result = importLegacyRuns();
+    assert.equal(result.imported, 1);
+    assert.ok(fs.existsSync(runFilePath("cr-bad")));
+    assert.equal(getRunRecord("cr-good")?.run_uid, "cr-good");
+    assert.equal(getRunRecord("cr-bad"), null);
   } finally {
     cleanup();
   }

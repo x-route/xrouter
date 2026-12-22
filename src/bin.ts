@@ -37,6 +37,14 @@ import {
   validateConfigValue,
 } from "./config_keys.js";
 import { listRunRecords, getRunRecord } from "./history.js";
+import {
+  ensureImported,
+  eventsPath,
+  perCircuit,
+  readEvents,
+  totals,
+  usageProfile,
+} from "./metrics.js";
 import { getWalletTransactions } from "./api.js";
 import { loadManifest, searchFamilies } from "./manifest.js";
 import {
@@ -1165,6 +1173,93 @@ async function cmdHistory(
     { header: "Duration", values: rows.map((r) => r.duration) },
   ]);
 }
+
+// ---------------------------------------------------------------------------
+// metrics
+// ---------------------------------------------------------------------------
+
+/** Format a credits value without float noise. */
+function fmtCredits(value: number): string {
+  return Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+/**
+ * `xrouter metrics` — derived views of the local routing-stats ledger:
+ * totals, the usage profile that drives `optimal` routing, and per-circuit
+ * health.
+ */
+function cmdMetrics(): void {
+  ensureImported();
+  const events = readEvents();
+  const summary = totals(events);
+  const profile = usageProfile(events);
+  const circuits = perCircuit(events);
+
+  if (isJsonMode()) {
+    console.log(
+      JSON.stringify(
+        { totals: summary, usage_profile: profile, circuits },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  if (events.length === 0) {
+    console.log(
+      "No metrics yet. Totals, usage profile, and circuit health appear " +
+        "as you route runs through xrouter.",
+    );
+    printFootnote(`Ledger: ${eventsPath()}`);
+    return;
+  }
+
+  console.log(
+    `Runs ${summary.runs}   Misses ${summary.misses}   ` +
+      `Credits Spent ${fmtCredits(summary.totalCreditsSpent)} (local ledger)`,
+  );
+  console.log(
+    `Tokens ${summary.totalInputTokens.toLocaleString("en-US")} in · ` +
+      `${summary.totalOutputTokens.toLocaleString("en-US")} out`,
+  );
+  if (profile) {
+    console.log(
+      `Usage Profile avg input ${profile.avgInputTokens.toLocaleString("en-US")} · ` +
+        `avg output ${profile.avgOutputTokens.toLocaleString("en-US")} tokens ` +
+        `(${profile.samples} sample${profile.samples === 1 ? "" : "s"})`,
+    );
+  } else {
+    console.log(
+      "Usage Profile — (no runs with token counts yet; `optimal` uses defaults)",
+    );
+  }
+
+  const rows = circuits.map((c) => ({
+    circuit: `${C.dim}${c.circuit_uid}${C.reset}`,
+    family: c.family_id ?? "—",
+    runs: String(c.runs),
+    misses: String(c.misses),
+    state: c.benched
+      ? `${C.red}benched${C.reset}`
+      : c.misses === 0
+        ? `${C.green}healthy${C.reset}`
+        : "watch",
+    lastFailure: c.lastFailureAt ?? "—",
+  }));
+
+  printTable([
+    { header: "Circuit", values: rows.map((r) => r.circuit) },
+    { header: "Family", values: rows.map((r) => r.family) },
+    { header: "Runs", values: rows.map((r) => r.runs) },
+    { header: "Misses", values: rows.map((r) => r.misses) },
+    { header: "State", values: rows.map((r) => r.state) },
+    { header: "Last Failure", values: rows.map((r) => r.lastFailure) },
+  ]);
+  printFootnote(`Ledger: ${eventsPath()}`);
+}
 // ---------------------------------------------------------------------------
 // Build the CLI
 // ---------------------------------------------------------------------------
@@ -1369,6 +1464,16 @@ function buildCli(): Command {
 
   // wallet group (balance / transactions / reload)
   registerWalletCommand(program);
+
+  // metrics — the local routing-stats ledger
+  program
+    .command("metrics")
+    .description(
+      "Totals, usage profile, and per-circuit health from the local metrics ledger",
+    )
+    .action(() => {
+      cmdMetrics();
+    });
 
   program.action(async (opts) => {
     requireAuth();

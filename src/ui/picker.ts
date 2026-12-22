@@ -99,7 +99,7 @@ function autoRouteCandidate(
     familyFastestSpeed(family) !== null
       ? `up to ${formatSpeed(familyFastestSpeed(family))}`
       : null,
-    `strategy: ${family.strategy ?? "fastest"}`,
+    `strategy: ${family.strategy ?? "optimal"}`,
   ].filter((p): p is string => p !== null);
   return {
     kind: "auto-route",

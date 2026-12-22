@@ -93,7 +93,15 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
             });
             return;
           }
-          const plan = await opts.router!.resolve(model);
+          // Usage-aware routing hint: the request's approximate input size.
+          // Computed, never injected — the wire stays untouched.
+          const approxInputTokens = body
+            ? Math.ceil(body.length / 4)
+            : undefined;
+          const plan = await opts.router!.resolve(
+            model,
+            approxInputTokens !== undefined ? { approxInputTokens } : undefined,
+          );
           if (!plan) {
             sendJson(res, 400, {
               error: "unknown_model",
@@ -111,7 +119,11 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           routeTargets = plan.targets;
           targetUrl = buildRouteUrl(opts.apiBase, routeTargets[0], incomingUrl);
           debug(
-            `route ${model} → ${routeTargets.map((t) => t.model_id).join(", ")}`,
+            `route ${model} → ${routeTargets
+              .map(
+                (t) => `${t.model_id}${t.version_state ? ` [${t.version_state}]` : ""}`,
+              )
+              .join(", ")}`,
           );
         } else {
           targetUrl = incomingUrl;
@@ -153,6 +165,8 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         let usedTarget: ProxyRouteTarget | null = null;
         let bodyReader: ReadableStreamDefaultReader<Uint8Array> | null = null;
         let firstChunk: Uint8Array | null = null;
+        // Index of the candidate that served (0 = first choice).
+        let servedIndex = 0;
 
         const attempts: Array<ProxyRouteTarget | null> =
           routeTargets.length > 0 ? routeTargets : [null];
@@ -194,7 +208,11 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
                 `--- ${target.model_id} returned ${candidate.status}, trying next ---`,
               );
               await candidate.body?.cancel().catch(() => {});
-              opts.router?.report?.(target.circuit_uid, false);
+              opts.router?.report?.(
+                target.circuit_uid,
+                false,
+                candidate.status === 429 ? "http_429" : "http_5xx",
+              );
               continue;
             }
 
@@ -210,7 +228,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
                   `--- ${target.model_id} returned an error payload, trying next ---`,
                 );
                 await reader.cancel().catch(() => {});
-                opts.router?.report?.(target.circuit_uid, false);
+                opts.router?.report?.(target.circuit_uid, false, "sse_error");
                 continue;
               }
               bodyReader = reader;
@@ -219,9 +237,12 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
 
             upstream = candidate;
             usedTarget = target;
+            servedIndex = i;
             break;
           } catch (err) {
-            if (target) opts.router?.report?.(target.circuit_uid, false);
+            if (target) {
+              opts.router?.report?.(target.circuit_uid, false, "connection");
+            }
             if (isLast) throw err;
             debug(
               `--- ${target?.model_id ?? "upstream"} failed: ${(err as Error).message}; trying next ---`,
@@ -263,7 +284,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         }
 
         const finish = () => {
-          if (runUid && onRunComplete) onRunComplete(runUid);
+          if (runUid && onRunComplete) onRunComplete(runUid, servedIndex);
         };
 
         // Stream the response body (SSE, NDJSON, JSON).

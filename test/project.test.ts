@@ -47,7 +47,7 @@ test("initProject: config has version and routing defaults, no circuits", () => 
     assert.equal(config.version, 1);
     // default_agent is omitted until picked (onboarding wizard or agent set).
     assert.equal(config.default_agent, undefined);
-    assert.equal(config.routing_strategy, "fastest");
+    assert.equal(config.routing_strategy, "optimal");
     assert.equal(config.default_circuit, undefined);
     assert.equal("circuits" in config, false);
   } finally {
