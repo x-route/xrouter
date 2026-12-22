@@ -19,7 +19,7 @@ import {
   resolveDefaultModel,
   usdPerMillion,
 } from "../src/catalog.js";
-import { extractCountries } from "../src/api.js";
+import { extractCountries, findPublicSseAdaptor } from "../src/api.js";
 import type {
   Catalog,
   CatalogCircuit,
@@ -366,4 +366,27 @@ test("extractCountries: declared vs detected split, dedupe, null-safe", () => {
   assert.deepEqual(extractCountries(null), { declared: [], detected: [] });
   assert.deepEqual(extractCountries(undefined), { declared: [], detected: [] });
   assert.deepEqual(extractCountries("nope" as never), { declared: [], detected: [] });
+});
+
+// ---------------------------------------------------------------------------
+// Public SSE adaptor selection
+// ---------------------------------------------------------------------------
+
+test("findPublicSseAdaptor: accepts an absent user_uid (post-payload-change shape)", () => {
+  // The platform's public adaptor DTO stopped serializing `user_uid`;
+  // the absent field means "system-created" and must still match.
+  const adaptors = [
+    { uid: "ca-sse", circuit_version_uid: "cv", adapter_type: "OPEN_AI_SSE" },
+  ] as never;
+  assert.equal(findPublicSseAdaptor(adaptors), "ca-sse");
+});
+
+test("findPublicSseAdaptor: null matches, real users don't, type must be SSE", () => {
+  const adaptors = [
+    { uid: "ca-public", circuit_version_uid: "cv", adapter_type: "OPEN_AI_SSE", user_uid: null, user_token_uid: null },
+    { uid: "ca-private", circuit_version_uid: "cv", adapter_type: "OPEN_AI_SSE", user_uid: "usr-x", user_token_uid: null },
+    { uid: "ca-http", circuit_version_uid: "cv", adapter_type: "MODELWORKS_HTTP", user_uid: null, user_token_uid: null },
+  ];
+  assert.equal(findPublicSseAdaptor(adaptors), "ca-public");
+  assert.equal(findPublicSseAdaptor([]), null);
 });

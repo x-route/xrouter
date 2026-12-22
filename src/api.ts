@@ -243,7 +243,10 @@ export async function getUsername(
 /** Find the public (system-created) OpenAI SSE adaptor for a version. */
 export function findPublicSseAdaptor(adaptors: ApiAdaptor[]): string | null {
   const found = adaptors.find(
-    (a) => a.adapter_type === "OPEN_AI_SSE" && a.user_uid === null,
+    // The public adaptor DTO stopped serializing `user_uid` entirely;
+    // `?? null` treats the absent field as "system-created" so the
+    // catalog keeps resolving after that payload change.
+    (a) => a.adapter_type === "OPEN_AI_SSE" && (a.user_uid ?? null) === null,
   );
   return found?.uid ?? null;
 }
