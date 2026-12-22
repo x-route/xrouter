@@ -28,6 +28,7 @@ export const TOP_LEVEL_COMMANDS: readonly string[] = [
   "auth",
   "config",
   "metrics",
+  "optimize",
   "wallet",
   "update",
   "help",

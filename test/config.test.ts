@@ -108,6 +108,8 @@ test("CONFIG_KEYS: every key is listed in CONFIG_KEY_NAMES, version read-only", 
     "default_circuit",
     "routing_strategy",
     "zdr_only",
+    "prefer_zdr",
+    "preferred_country",
   ]);
   assert.equal(CONFIG_KEYS.version.readonly, true);
   assert.equal(CONFIG_KEYS.routing_strategy.default, "optimal");
@@ -499,4 +501,34 @@ test("cmdConfigSet: zdr_only rejects a non-boolean value before writing", async 
     process.exit = origExit;
     cleanup();
   }
+});
+
+// ---------------------------------------------------------------------------
+// prefer_zdr / preferred_country
+// ---------------------------------------------------------------------------
+
+test("CONFIG_KEYS: prefer_zdr and preferred_country defaults", () => {
+  assert.equal(CONFIG_KEYS.prefer_zdr.default, "true");
+  assert.equal(CONFIG_KEYS.preferred_country.default, "any");
+});
+
+test("validateConfigValue: prefer_zdr accepts booleans only", () => {
+  assert.equal(validateConfigValue("prefer_zdr", "true"), null);
+  assert.equal(validateConfigValue("prefer_zdr", "false"), null);
+  assert.match(validateConfigValue("prefer_zdr", "maybe") ?? "", /true or false/);
+});
+
+test("validateConfigValue: preferred_country accepts any or ISO alpha-2", () => {
+  assert.equal(validateConfigValue("preferred_country", "any"), null);
+  assert.equal(validateConfigValue("preferred_country", "de"), null);
+  assert.equal(validateConfigValue("preferred_country", "US"), null);
+  const err = validateConfigValue("preferred_country", "usa");
+  assert.match(err ?? "", /ISO 3166-1 alpha-2/);
+});
+
+test("normalizeConfig: existing configs without the new keys load with defaults", () => {
+  const { config, warnings } = normalizeConfig({ version: 1 } as never);
+  assert.equal(warnings.length, 0);
+  assert.equal(config.prefer_zdr, undefined);
+  assert.equal(config.preferred_country, undefined);
 });

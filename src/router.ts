@@ -36,6 +36,19 @@ export interface RouterDeps {
   isBenched?: (circuitUid: string) => boolean;
   /** Records a miss to the metrics ledger. */
   onMiss?: (circuitUid: string, reason: string) => void;
+  /**
+   * Soft preference (default `true`): rank zero-data-retention circuits
+   * above retaining ones within each validity tier. Retaining circuits
+   * stay as failover — distinct from the hard `zdr_only` filter.
+   */
+  preferZdr?: boolean;
+  /**
+   * Soft preference (default `"any"`): rank circuits hosted in this
+   * country (ISO alpha-2) above the rest. Declared (`provider.regions`)
+   * matches outrank public-IP GeoIP matches; non-matches stay as
+   * failover.
+   */
+  preferredCountry?: string;
 }
 
 /** Hint describing the request being routed. */
@@ -157,16 +170,65 @@ export class CatalogRouter implements ProxyRouter {
     if (usable.length === 0) return [];
 
     // Validity-first tiers: healthy candidates, then everything usable as
-    // the failover tail. Nothing is ever hard-removed.
+    // the failover tail. Nothing is ever hard-removed. Within each tier,
+    // preference groups (country, then ZDR) rank before the strategy sort.
     const healthy = usable.filter(
       (c) => !this.isBenched(c.circuit_uid) && platformHealthy(c),
     );
     const degraded = usable.filter((c) => !healthy.includes(c));
 
     return [
-      ...this.sortByStrategy(healthy, family, strategy, hint),
-      ...this.sortByStrategy(degraded, family, strategy, hint),
+      ...this.orderPartition(healthy, family, strategy, hint),
+      ...this.orderPartition(degraded, family, strategy, hint),
     ];
+  }
+
+  /**
+   * Rank one validity tier by preference groups, then strategy within each
+   * group: (declared-country match) < (GeoIP-detected match) < (no match),
+   * and ZDR < retaining when `preferZdr` — an explicit country outranks the
+   * ZDR preference. All deterministic, so consecutive requests stay pinned
+   * to the same circuit (cache-preserving).
+   */
+  private orderPartition(
+    candidates: CatalogCircuit[],
+    family: CatalogFamily,
+    strategy: RoutingStrategy,
+    hint?: RouteHint,
+  ): CatalogCircuit[] {
+    if (candidates.length === 0) return [];
+    const groups = this.preferenceGroups(candidates);
+    return groups.flatMap((group) =>
+      this.sortByStrategy(group, family, strategy, hint),
+    );
+  }
+
+  /** Split candidates into ranked preference groups (best group first). */
+  private preferenceGroups(candidates: CatalogCircuit[]): CatalogCircuit[][] {
+    const preferZdr = this.deps.preferZdr ?? true;
+    const country =
+      this.deps.preferredCountry?.trim().toUpperCase() || "ANY";
+    const keyOf = (c: CatalogCircuit): [number, number] => [
+      countryTierOf(c, country),
+      preferZdr && !c.zero_data_retention ? 1 : 0,
+    ];
+    const sorted = [...candidates].sort((a, b) => {
+      const ka = keyOf(a);
+      const kb = keyOf(b);
+      return ka[0] - kb[0] || ka[1] - kb[1];
+    });
+    const groups: CatalogCircuit[][] = [];
+    for (const circuit of sorted) {
+      const key = keyOf(circuit);
+      const last = groups[groups.length - 1];
+      const lastKey = last ? keyOf(last[0]) : null;
+      if (lastKey && lastKey[0] === key[0] && lastKey[1] === key[1]) {
+        last.push(circuit);
+      } else {
+        groups.push([circuit]);
+      }
+    }
+    return groups;
   }
 
   private sortByStrategy(
@@ -230,8 +292,11 @@ function toTarget(c: CatalogCircuit): ProxyRouteTarget {
  * Input is the request's own size when known, else the profile average;
  * output is the profile's historical average, else a ratio of the input.
  * Unpriced circuits sort last but remain failover candidates.
+ *
+ * Exported for the offline advisor's judge selection (same ranking the
+ * router uses).
  */
-function expectedCost(
+export function expectedCost(
   circuit: CatalogCircuit,
   profile: UsageProfile | null | undefined,
   approxInputTokens?: number,
@@ -255,8 +320,17 @@ function byExpectedCost(
   return expectedCost(circuit, profile, hint?.approxInputTokens);
 }
 
-/** Platform health from catalog stats: red or a high error rate degrades. */
-function platformHealthy(circuit: CatalogCircuit): boolean {
+/** Country preference tier: 0 = declared match, 1 = GeoIP-detected match, 2 = none. */
+function countryTierOf(circuit: CatalogCircuit, preferred: string): number {
+  if (!preferred || preferred === "ANY") return 0;
+  if (circuit.declared_countries.includes(preferred)) return 0;
+  if (circuit.detected_countries.includes(preferred)) return 1;
+  return 2;
+}
+
+/** Platform health from catalog stats: red or a high error rate degrades.
+ * Exported for the offline advisor's judge selection. */
+export function platformHealthy(circuit: CatalogCircuit): boolean {
   const stats = circuit.stats;
   if (!stats) return true;
   if (stats.availability_status === "red") return false;

@@ -51,7 +51,10 @@ export function removedKeyError(key: string): string {
 }
 
 /** Boolean config keys: `config set` accepts only `true`/`false`. */
-export const BOOLEAN_CONFIG_KEYS: readonly string[] = ["zdr_only"];
+export const BOOLEAN_CONFIG_KEYS: readonly string[] = [
+  "zdr_only",
+  "prefer_zdr",
+];
 
 /** Describes one `config.json` key. */
 export interface ConfigKeyInfo {
@@ -82,6 +85,16 @@ export const CONFIG_KEYS: Record<string, ConfigKeyInfo> = {
   zdr_only: {
     default: "false",
     description: "Only route to zero-data-retention circuits (true/false)",
+  },
+  prefer_zdr: {
+    default: "true",
+    description:
+      "Prefer zero-data-retention circuits when ranking (true/false)",
+  },
+  preferred_country: {
+    default: "any",
+    description:
+      "Prefer circuits hosted in one country (ISO alpha-2, e.g. US) or any",
   },
 };
 
@@ -140,6 +153,15 @@ export function validateConfigValue(key: string, value: string): string | null {
   }
   if (key === "routing_strategy") {
     return validateEnum(value, ROUTING_STRATEGIES, "routing strategy");
+  }
+  if (key === "preferred_country") {
+    const normalized = value.trim().toUpperCase();
+    if (normalized !== "ANY" && !/^[A-Z]{2}$/.test(normalized)) {
+      return (
+        `'${value}' is not a valid preferred_country value. ` +
+        "Use 'any' or an ISO 3166-1 alpha-2 country code (e.g. 'US', 'DE')."
+      );
+    }
   }
   if (BOOLEAN_CONFIG_KEYS.includes(key)) {
     if (!["true", "false"].includes(value.toLowerCase())) {

@@ -99,6 +99,11 @@ test("TOP_LEVEL_COMMANDS: includes the metrics command", () => {
   assert.equal(suggestCommand("metric", TOP_LEVEL_COMMANDS), "metrics");
 });
 
+test("TOP_LEVEL_COMMANDS: includes the optimize command", () => {
+  assert.ok(TOP_LEVEL_COMMANDS.includes("optimize"));
+  assert.equal(suggestCommand("optimze", TOP_LEVEL_COMMANDS), "optimize");
+});
+
 test("suggestCommand: far tokens get no suggestion", () => {
   assert.equal(suggestCommand("zzzzzz", TOP_LEVEL_COMMANDS), null);
   assert.equal(suggestCommand("", TOP_LEVEL_COMMANDS), null);

@@ -33,7 +33,19 @@ export interface ApiCircuitVersion {
   state: string;
   json_blob?: string | null;
   explain_blob?: string | null;
+  /** GeoIP'd hostnames of the version's fetch endpoints (public). */
+  detected_countries?: ApiDetectedCountry[] | null;
   updated_at: string;
+}
+
+/** One entry of a version's `detected_countries` (platform GeoIP data). */
+export interface ApiDetectedCountry {
+  country?: string | null;
+  country_code?: string | null;
+  hostname: string;
+  region?: string | null;
+  /** `true` = author-declared `provider.regions`; `false` = public-IP GeoIP. */
+  region_provided?: boolean;
 }
 
 export interface ApiAdaptor {
@@ -234,6 +246,32 @@ export function findPublicSseAdaptor(adaptors: ApiAdaptor[]): string | null {
     (a) => a.adapter_type === "OPEN_AI_SSE" && a.user_uid === null,
   );
   return found?.uid ?? null;
+}
+
+/**
+ * Split a version's `detected_countries` into the two confidence sets:
+ * author-declared (`region_provided: true`) and public-IP GeoIP-detected
+ * (`region_provided: false`). Null/missing codes are skipped; duplicates
+ * deduped; a missing or malformed payload yields two empty sets (fail-open).
+ */
+export function extractCountries(
+  detected: ApiDetectedCountry[] | null | undefined,
+): { declared: string[]; detected: string[] } {
+  const declared = new Set<string>();
+  const detectedSet = new Set<string>();
+  if (Array.isArray(detected)) {
+    for (const entry of detected) {
+      if (!entry || typeof entry !== "object") continue;
+      const code = entry.country_code;
+      if (typeof code !== "string" || code.length === 0) continue;
+      if (entry.region_provided) declared.add(code);
+      else detectedSet.add(code);
+    }
+  }
+  return {
+    declared: [...declared],
+    detected: [...detectedSet],
+  };
 }
 
 // ---------------------------------------------------------------------------

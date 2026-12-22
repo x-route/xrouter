@@ -11,6 +11,7 @@ import path from "node:path";
 
 import {
   findPublicSseAdaptor,
+  extractCountries,
   getCircuit,
   getPricing,
   getPrimaryVersion,
@@ -186,6 +187,7 @@ async function resolveCatalog(
 
             const adaptorUid = findPublicSseAdaptor(adaptors);
             const modelId = `${family.id}/${owner}/${circuit.name}`;
+            const countries = extractCountries(version.detected_countries);
 
             return {
               circuit_uid: circuit.uid,
@@ -193,6 +195,8 @@ async function resolveCatalog(
               version_state: version.state,
               adaptor_uid: adaptorUid,
               zero_data_retention: circuit.zero_data_retention ?? false,
+              declared_countries: countries.declared,
+              detected_countries: countries.detected,
               name: circuit.name,
               owner_username: owner,
               description: circuit.description ?? "",
@@ -212,6 +216,8 @@ async function resolveCatalog(
               version_state: "",
               adaptor_uid: null,
               zero_data_retention: false,
+              declared_countries: [],
+              detected_countries: [],
               name: entry.circuit_uid,
               owner_username: "",
               description: "",

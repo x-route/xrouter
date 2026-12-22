@@ -19,6 +19,7 @@ import {
   resolveDefaultModel,
   usdPerMillion,
 } from "../src/catalog.js";
+import { extractCountries } from "../src/api.js";
 import type {
   Catalog,
   CatalogCircuit,
@@ -261,6 +262,8 @@ function resolveCircuit(
     version_state: "RUNNING",
     adaptor_uid: null,
     zero_data_retention: true,
+    declared_countries: [],
+    detected_countries: [],
     name: uid.replace(/^c-/, ""),
     owner_username: "alice",
     description: "",
@@ -344,4 +347,23 @@ test("resolveDefaultModel: unavailable circuit or unknown id falls back to the d
     resolveDefaultModel(configWith("nope"), resolveTestCatalog()),
     "gpt-x",
   );
+});
+// ---------------------------------------------------------------------------
+// Country mapping from the primary-version payload
+// ---------------------------------------------------------------------------
+
+test("extractCountries: declared vs detected split, dedupe, null-safe", () => {
+  const result = extractCountries([
+    { country_code: "DE", hostname: "a", region_provided: true },
+    { country_code: "DE", hostname: "b", region_provided: true },
+    { country_code: "US", hostname: "c", region_provided: false },
+    { country_code: null, hostname: "d", region_provided: false },
+    { country_code: "US", hostname: "e", region_provided: false },
+  ]);
+  assert.deepEqual(result.declared, ["DE"]);
+  assert.deepEqual(result.detected, ["US"]);
+  // Missing / malformed payloads fail open to two empty sets.
+  assert.deepEqual(extractCountries(null), { declared: [], detected: [] });
+  assert.deepEqual(extractCountries(undefined), { declared: [], detected: [] });
+  assert.deepEqual(extractCountries("nope" as never), { declared: [], detected: [] });
 });
