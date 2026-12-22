@@ -753,3 +753,176 @@ test("proxy: passes the approx-input-tokens hint to the router", async () => {
     upstream.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Routed-request counter (session summary input)
+// ---------------------------------------------------------------------------
+
+test("proxy: routed request counter counts router queries once, not passthrough", async () => {
+  const upstream = await startUpstream((req, res) => {
+    res.setHeader("content-type", "text/event-stream");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            {
+              circuit_uid: "c-a",
+              version_uid: "cv-a",
+              adaptor_uid: "ca-a",
+              model_id: "family/alice/a",
+            },
+          ],
+        }),
+      },
+    });
+
+    try {
+      const post = () =>
+        fetch(
+          `http://localhost:${proxy.port}/router/query/chat/completions`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              model: "family",
+              messages: [{ role: "user", content: "hi" }],
+            }),
+            headers: { "content-type": "application/json" },
+          },
+        );
+      await post();
+      await post();
+      // A non-router request (no router involvement) must not count.
+      await fetch(`http://localhost:${proxy.port}/api/users/me`);
+      assert.equal(proxy.routedRequests(), 2);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: a failover chain counts one routed request, not one per attempt", async () => {
+  const upstream = await startUpstream((req, res) => {
+    if (req.url?.includes("ca-bad")) {
+      res.statusCode = 500;
+      res.end("nope");
+      return;
+    }
+    res.setHeader("content-type", "text/event-stream");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            {
+              circuit_uid: "c-bad",
+              version_uid: "cv-bad",
+              adaptor_uid: "ca-bad",
+              model_id: "family/alice/bad",
+            },
+            {
+              circuit_uid: "c-good",
+              version_uid: "cv-good",
+              adaptor_uid: "ca-good",
+              model_id: "family/alice/good",
+            },
+          ],
+        }),
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            model: "family",
+            messages: [{ role: "user", content: "hi" }],
+          }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      // One request, one failover inside it — still a single routed request.
+      assert.equal(proxy.routedRequests(), 1);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: an aborted request still counts as routed", async () => {
+  // Upstream responds after a delay; the client aborts before that, but
+  // the routing decision already happened, so the attempt is counted.
+  const upstream = await startUpstream((req, res) => {
+    setTimeout(() => {
+      res.setHeader("content-type", "text/event-stream");
+      res.end("data: ok\n\n");
+    }, 250);
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            {
+              circuit_uid: "c-hang",
+              version_uid: "cv-hang",
+              adaptor_uid: "ca-hang",
+              model_id: "family/alice/hang",
+            },
+          ],
+        }),
+      },
+    });
+
+    try {
+      const controller = new AbortController();
+      const fetchPromise = fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            model: "family",
+            messages: [{ role: "user", content: "hi" }],
+          }),
+          headers: { "content-type": "application/json" },
+          signal: controller.signal,
+        },
+      );
+      // Give the request time to route, then abort it.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      controller.abort();
+      await fetchPromise.catch(() => undefined);
+      assert.equal(proxy.routedRequests(), 1);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});

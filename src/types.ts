@@ -290,6 +290,8 @@ export interface ProxyRouter {
 export interface ProxyHandle {
   port: number;
   close: () => void;
+  /** Live count of routed chat-completion queries this session (attempts). */
+  routedRequests: () => number;
 }
 
 export interface ProxyOptions {
