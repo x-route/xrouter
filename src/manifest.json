@@ -14,11 +14,21 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text", "image"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-v9aqpu1yzmqyc99yuuhfb7d4", "weight": 1 },
-        { "circuit_uid": "c-vgt9us9lrv4vdbc6egcbs7kn", "weight": 1 }
+        {
+          "circuit_uid": "c-vgt9us9lrv4vdbc6egcbs7kn",
+          "weight": 1
+        }
       ]
     },
     {
@@ -33,10 +43,20 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-tmbryo0w9ayw2tdb99i64th5", "weight": 1 }
+        {
+          "circuit_uid": "c-tmbryo0w9ayw2tdb99i64th5",
+          "weight": 1
+        }
       ]
     },
     {
@@ -51,10 +71,20 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-vq27ybl3bfxp021fvn83xd6c", "weight": 1 }
+        {
+          "circuit_uid": "c-vq27ybl3bfxp021fvn83xd6c",
+          "weight": 1
+        }
       ]
     },
     {
@@ -69,10 +99,22 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text", "image", "video"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-ebl2txg4b3shuqoliwj0zyup", "weight": 1 }
+        {
+          "circuit_uid": "c-ebl2txg4b3shuqoliwj0zyup",
+          "weight": 1
+        }
       ]
     },
     {
@@ -87,10 +129,21 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text", "image"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-gy8pnu8ffw9fq465o0kxqyu4", "weight": 1 }
+        {
+          "circuit_uid": "c-gy8pnu8ffw9fq465o0kxqyu4",
+          "weight": 1
+        }
       ]
     },
     {
@@ -105,10 +158,20 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-crsnngrrycwyft0mci9johks", "weight": 1 }
+        {
+          "circuit_uid": "c-crsnngrrycwyft0mci9johks",
+          "weight": 1
+        }
       ]
     },
     {
@@ -123,10 +186,1041 @@
         "reasoning": true,
         "tool_call": true,
         "temperature": true,
-        "modalities": { "input": ["text"], "output": ["text"] }
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
       },
       "circuit_versions": [
-        { "circuit_uid": "c-cuzzmtlg8mf1l9uszm1kyhxq", "weight": 1 }
+        {
+          "circuit_uid": "c-cuzzmtlg8mf1l9uszm1kyhxq",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-flash-0731",
+      "name": "DeepSeek V4 Flash 0731",
+      "vendor": "Novita AI",
+      "description": "DeepSeek V4 Flash 0731 is a sparse mixture-of-experts model from DeepSeek with 13B active parameters out of 284B total; this re-post-trained revision targets coding, reasoning and agent workflows.",
+      "meta": {
+        "context": 1048576,
+        "output": 393216,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-iubqxyi88m9bwc3d4mqk5x67",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017",
+      "name": "DeepSeek V4.1 Flash 1017",
+      "vendor": "Novita AI",
+      "description": "DeepSeek V4.1 Flash 1017 is a model with 1M-token context and up to 384K output tokens. It supports reasoning, vision and tool calling. It accepts text and image input and produces text output.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-attvdfqch5utn03uald7zjg7",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1214",
+      "name": "DeepSeek V4.1 Flash 1214",
+      "vendor": "Novita AI",
+      "description": "DeepSeek-V4.1-Flash-1214 is the latest lightweight, cost-effective update to the DeepSeek V4.1 Flash family, trained jointly on NVIDIA GPUs and Huawei Ascend 950DT and open-sourced on HuggingFace, with upgraded agent capabilities and fast, affordable large-scale text and agent inference.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-rffiia3etn0w23uq5qhv3vuk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-4-5-air",
+      "name": "glm-4-5-air",
+      "vendor": "LLMSync",
+      "description": "Z.AI's lightweight GLM-4.5 variant with a 131K context window, supporting function calling and reasoning for agentic chat workloads.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-tg4x9f0ixvfwf2cn6fv1g2sf",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-4-6",
+      "name": "glm-4-6",
+      "vendor": "LLMSync",
+      "description": "An iteration of the GLM series with enhancements across real-world coding, long-context processing, reasoning, searching, writing, and agentic applications.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-c3mhd8rs8zb23ta9ikm0p73s",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-4-7",
+      "name": "glm-4-7",
+      "vendor": "LLMSync",
+      "description": "Z.AI's flagship model with upgrades focused on advanced coding and more reliable multi-step reasoning and execution in agent workflows. It also improves conversational quality and front-end design sensibility.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-pw2f357yb3uw03o86u4kw6ey",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5",
+      "name": "glm-5",
+      "vendor": "LLMSync",
+      "description": "Z.AI's open-source foundation model built for complex system engineering and long-horizon agent tasks. It targets senior-architect-level planning, backend refactoring, algorithm work, and self-healing debugging.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-lcrcr6951szzdnqu9xxr7o2a",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5-1",
+      "name": "glm-5-1",
+      "vendor": "LLMSync",
+      "description": "Z.AI's flagship model engineered for long-horizon autonomous tasks, able to work continuously on a single assignment for up to 8 hours. It emphasizes sustained execution, complex engineering optimization, and agentic coding workflows.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-agg6q97a15a9f1ugqtqsz5ta",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5.2",
+      "name": "GLM 5.2",
+      "vendor": "Novita AI",
+      "description": "GLM-5.2 is Z.AI's flagship model engineered for long-horizon autonomous tasks, capable of working continuously on a single assignment for up to 8 hours from planning through delivery. It offers a 1M-token context window and coding/agentic capabilities that rival leading proprietary frontier models.",
+      "meta": {
+        "context": 1048576,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-neylaw5jwbtab1mq3hbnuxyi",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5.3-flash-z-ai",
+      "name": "GLM 5.3 Flash Z Ai",
+      "vendor": "Novita AI",
+      "description": "GLM-5.3-Flash is a native multimodal model from Z.ai suited for efficient coding and long-horizon agent tasks. Its hybrid sparse and linear attention architecture maintains accurate long-context behavior while reducing compute overhead.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-xu4r0dl3dagxyinrot7j062j",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5.3-flashx",
+      "name": "GLM 5.3 FlashX",
+      "vendor": "Novita AI",
+      "description": "GLM-5.3-FlashX is a speed-optimized version built on the same foundation as GLM-5.3-Flash, targeted at low-latency use cases including programming, agents and real-time customer service, with a 1M-token context window.",
+      "meta": {
+        "context": 1048576,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-adtry9eo8bqyrg7lbalou9j7",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-5.4",
+      "name": "GLM 5.4",
+      "vendor": "Novita AI",
+      "description": "GLM-5.4 is Zhipu AI's first flagship model to adopt the Loop Transformer architecture, adding visual understanding and extending programming support to video production, game development, 3D modeling and mechanical design.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-kqoullqzain8pyeqjb1k1zzq",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "hy3",
+      "name": "Hy3",
+      "vendor": "Novita AI",
+      "description": "Hy3 is a 295B/21B active MoE model from Tencent built for real-world business scenarios, with native 256K context and three reasoning modes. It enhances coding, long-form comprehension, multi-turn dialogue and agentic task execution while balancing reliability, efficiency and cost.",
+      "meta": {
+        "context": 262144,
+        "output": 262144,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-vimj3aaak2fapgazrm4i5xke",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "hy4",
+      "name": "Hy4",
+      "vendor": "Novita AI",
+      "description": "Tencent's official Hy4 release delivers substantial improvements over Hy4 Preview, with particularly strong gains in agentic capabilities and long-horizon, real-world productivity tasks, and introduces visual understanding for the first time.",
+      "meta": {
+        "context": 1000000,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-s6qhe12ix034pydo2lw6o2be",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "hy4-flash",
+      "name": "Hy4 Flash",
+      "vendor": "Novita AI",
+      "description": "Hy4 Flash is the cost-efficient variant of Tencent's Hy4 release, offering strong agentic capabilities and visual understanding for long-horizon productivity tasks.",
+      "meta": {
+        "context": 1000000,
+        "output": 64000,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-afbnxbvyar0zgh9ikw1ol1jp",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2-6",
+      "name": "kimi-k2-6",
+      "vendor": "LLMSync",
+      "description": "Moonshot AI's open-source native multimodal agentic model built for long-horizon coding, coding-driven design, and swarm-based task orchestration. It accepts text, image, and video input and can coordinate hundreds of sub-agents across thousands of steps.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-z14fyx1xz6lzdnymhqojvdmn",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k3.1-pro",
+      "name": "Kimi K3.1 Pro",
+      "vendor": "Novita AI",
+      "description": "Kimi K3.1 Pro is Moonshot AI's flagship open-weight multimodal reasoning model and a post-trained successor to Kimi K3, with a 1M-token context window. It targets long-horizon coding, 3D creation, financial research and end-to-end agentic knowledge work, with native image and video understanding.",
+      "meta": {
+        "context": 1048576,
+        "output": 1048576,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-rthcmgxel5jnf02qn3kij86t",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k3.1-pro-highspeed",
+      "name": "Kimi K3.1 Pro Highspeed",
+      "vendor": "Novita AI",
+      "description": "Kimi K3.1 Pro Highspeed is the high-speed variant of Moonshot AI's K3.1 Pro flagship multimodal reasoning model, intended for latency-sensitive long-context work.",
+      "meta": {
+        "context": 1048576,
+        "output": 1048576,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-yiytz0f2usytms21in0p1rfg",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3-0-flash",
+      "name": "ling-3-0-flash",
+      "vendor": "LLMSync",
+      "description": "Ling-3.0-flash is a 124B-parameter Mixture-of-Experts model with approximately 5.1B parameters activated per token, designed for token efficiency and production-scale agentic inference within tight latency and cost budgets.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-bew3e4zezjiihdj9r04b77dw",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3-0-flash-vl",
+      "name": "ling-3-0-flash-vl",
+      "vendor": "LLMSync",
+      "description": "InclusionAI's Ling-3.0-flash-VL extends Ling-3.0-flash with native visual perception and advanced visual agent capabilities. It accepts text, image, and video input for multimodal chat.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-drsoljbjse1cplbo0voqjw9g",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3-1-flash-1019",
+      "name": "ling-3-1-flash-1019",
+      "vendor": "LLMSync",
+      "description": "Ling-3.1-Flash is a hybrid reasoning model with a 1M-token context window, featuring 560B total parameters and 25B activated parameters.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k23tm6ypmicwalcwfcelp8f7",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "macaron-v1-tall",
+      "name": "macaron-v1-tall",
+      "vendor": "Novita AI",
+      "description": "Macaron-V1-Tall is the efficient model of the Macaron-V1 family, built on Qwen3.6-35B-A3B with four specialist LoRA adapters for Chat, Agent, Coding and GenUI. It uses the same routed Mixture of LoRA design as Macaron-V1-Venti in a smaller deployment profile.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wr2p88sez5qaarlqkr8twas8",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "macaron-v1-venti",
+      "name": "macaron-v1-venti",
+      "vendor": "LLMSync",
+      "description": "Macaron-V1-Venti is a 748B-parameter flagship model in the Macaron-V1 family built for personal intelligence, tool use, coding and code-native Generative UI. It uses a Mixture of LoRA architecture on GLM-5.2, with four 1B specialists routed per request.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-uuqn53phc82tzlaoeheoe3l1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mimo-v2.6-flash",
+      "name": "MiMo V2.6 Flash",
+      "vendor": "Novita AI",
+      "description": "MiMo V2.6 Flash is Xiaomi's cost-efficient open-source reasoning model for high-frequency calls and large-scale professional workflows, combining native text, image, video and audio understanding with a 1M-token context window.",
+      "meta": {
+        "context": 1048576,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "audio"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-zo2g31yho8qgigr8zdy6gq2b",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mimo-v2.6-pro",
+      "name": "MiMo V2.6 Pro",
+      "vendor": "Novita AI",
+      "description": "MiMo V2.6 Pro is Xiaomi's flagship open-source reasoning model for complex projects, long-horizon agent tasks, cybersecurity and high-value professional work, with native text, image, video and audio understanding.",
+      "meta": {
+        "context": 1048576,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video",
+            "audio"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-vorfaku8znm4ixsij17h1dux",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen-mt-plus",
+      "name": "qwen-mt-plus",
+      "vendor": "LLMSync",
+      "description": "Qwen-MT is a large language model optimized for machine translation, built on the Tongyi Qianwen foundation and covering 92 languages. It is intended for multilingual translation via chat completions.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-xhv8qwgpg5auv8q68fwkf3a5",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-5-27b",
+      "name": "qwen3-5-27b",
+      "vendor": "LLMSync",
+      "description": "Qwen3.5 27B is a dense native vision-language model from the Qwen team that uses a linear attention mechanism for fast responses. Its overall capabilities are comparable to Qwen3.5-122B-A10B.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-qf6qqxhwm0fbs950tqp8shus",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-8-2-4t-a95b",
+      "name": "qwen3-8-2-4t-a95b",
+      "vendor": "LLMSync",
+      "description": "Qwen3.8 2.4T A95B is an open-weight sparse mixture-of-experts model from Qwen and the open-weight variant of Qwen3.8 Max, with 95B active parameters out of 2.4T total. It is text-only and suited for coding, research, complex reasoning and agentic workflows.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-m13duxib5vr19mgub0vdxbe3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-8-27b",
+      "name": "qwen3-8-27b",
+      "vendor": "LLMSync",
+      "description": "Qwen3.8 27B is a model with 1M-token context and up to 128K output tokens. It supports reasoning, vision and tool calling. It accepts text, image and video input and produces text output.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wj1thsb6yuikmqepw44226hn",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-8-max",
+      "name": "qwen3-8-max",
+      "vendor": "LLMSync",
+      "description": "Qwen3.8 Max is a 2.4T-parameter MoE flagship for coding and knowledge work that can program autonomously for days to deliver complete projects end to end. It offers native visual understanding across planning, execution and verification, plus deep semantic analysis of ultra-long documents and video.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-pxjcrmqrdcq60fzg47bl43gl",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-vl-plus",
+      "name": "qwen3-vl-plus",
+      "vendor": "LLMSync",
+      "description": "Qwen3-VL-Plus is a vision-language model from the Qwen3 series that integrates thinking and non-thinking modes, with leading performance in visual agent benchmarks such as OSWorld. It upgrades visual coding, spatial perception and multimodal reasoning, and supports understanding of ultra-long videos.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-qg0d779ii7vpfz2srdoqmf7k",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3.8-flash",
+      "name": "Qwen3.8 Flash",
+      "vendor": "Novita AI",
+      "description": "Qwen3.8-Flash is Alibaba's multimodal MoE model and early preview of the Qwen4 architecture, with 125B total parameters of which only 6B activate per token, built on GDN + QSA hybrid attention. It accepts text, image and video across a 1M-token context and targets coding, agentic workflows and long-video analysis at low cost.",
+      "meta": {
+        "context": 1000000,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-hgf0c4t0h6kk4vsna1pvkrup",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "qwen4-35b-a3b",
+      "vendor": "LLMSync",
+      "description": "Qwen4-35B-A3B is the open-source model from the Qwen (Tongyi Qianwen) flagship series, using a sparse Mixture-of-Experts architecture with 35B total and roughly 3B activated parameters per step. It supports a 1M-token context window with text, image and video input.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k141yvmz1zjytrtru4g9axru",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen4-max",
+      "name": "qwen4-max",
+      "vendor": "LLMSync",
+      "description": "Qwen4-max is the new-generation MoE flagship of the Qwen4 family with 2.4T total and 71B activated parameters, a million-token context window and native vision capability. It targets long-cycle coding and office productivity work with deep semantic analysis of ultra-long documents and long-form videos.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-bzy7ldnqyl29zji4rgoe4v1s",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "step-3-7-flash",
+      "name": "step-3-7-flash",
+      "vendor": "LLMSync",
+      "description": "Step-3.7-Flash is StepFun's high-efficiency multimodal reasoning model on a sparse Mixture-of-Experts architecture (198B total / ~11B active parameters) with a 256K context window and three selectable reasoning levels. It natively understands images and video and excels at coding, planning and vision-to-workflow tasks.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-mq59vjvt25mdmqiir6miyys6",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "step-5",
+      "name": "step-5",
+      "vendor": "LLMSync",
+      "description": "Step 5 is StepFun's flagship model for agentic work, built on a sparse MoE architecture with 27B active and 600B total parameters. It improves on Step 5 Preview in software engineering and professional knowledge work while using fewer output tokens.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-nnl5h8byfcu7erflv54kvczz",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "step-5-preview",
+      "name": "step-5-preview",
+      "vendor": "LLMSync",
+      "description": "Step 5 Preview is StepFun's flagship model for coding, software engineering and professional knowledge work, using a sparse MoE architecture with 600B total and 27B active parameters. It accepts text, images and video and supports tool calling, structured JSON output, three reasoning effort levels and prompt caching.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-b6hr4fae8nniaxq2j4ehgr51",
+          "weight": 1
+        }
       ]
     }
   ]

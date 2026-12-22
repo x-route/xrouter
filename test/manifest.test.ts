@@ -25,14 +25,15 @@ test("manifest: default family is DeepSeek V4.1 Flash", () => {
   const manifest = loadManifest();
   const family = defaultFamily(manifest);
   assert.equal(family.id, "deepseek-v4.1-flash");
-  assert.equal(family.circuit_versions.length, 2);
+  // llmsync-only membership: the person-made openscale circuit is gone.
+  assert.equal(family.circuit_versions.length, 1);
 });
 
 test("manifest: findManifestCircuit locates a circuit and its family", () => {
   const manifest = loadManifest();
   const found = findManifestCircuit(
     manifest,
-    "c-v9aqpu1yzmqyc99yuuhfb7d4",
+    "c-vgt9us9lrv4vdbc6egcbs7kn",
   );
   assert.ok(found);
   assert.equal(found!.family.id, "deepseek-v4.1-flash");
