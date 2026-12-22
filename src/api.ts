@@ -241,6 +241,8 @@ export async function getUsername(
 }
 
 /** Find the public (system-created) OpenAI SSE adaptor for a version. */
+// Absent user_uid means system-created — never tighten to strict === null.
+// Why: code_comments/sdk-xrouter/adaptor-user-uid-absent-means-public.md
 export function findPublicSseAdaptor(adaptors: ApiAdaptor[]): string | null {
   const found = adaptors.find(
     // The public adaptor DTO stopped serializing `user_uid` entirely;
