@@ -38,6 +38,8 @@ function emptyConfig(): XrouterConfig {
     // Omitted means "unpicked" — the onboarding wizard sets it, and
     // `resolveAgent` falls back to the single installed agent (or prompts).
     routing_strategy: "optimal",
+    prefer_zdr: true,
+    preferred_country: "any",
   };
 }
 

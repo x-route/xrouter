@@ -30,6 +30,8 @@ function makeCircuit(overrides: Partial<CatalogCircuit>): CatalogCircuit {
     version_uid: "cv-unknown",
     version_state: "RUNNING",
     adaptor_uid: null,
+    declared_countries: [],
+    detected_countries: [],
     zero_data_retention: true,
     name: "unnamed",
     owner_username: "alice",

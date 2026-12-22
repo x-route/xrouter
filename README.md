@@ -118,6 +118,12 @@ xrouter metrics                             Totals (runs, misses, credits spent)
                                          usage profile, per-circuit health
 xrouter --json metrics                    Same, as JSON
 
+xrouter optimize                          Ask the AI advisor how to tune your
+                                         routing from your own stats (one cheap
+                                         circuit call; prints a suggestion)
+xrouter optimize --apply                  Write the accepted suggestions to
+                                         config.json
+
 xrouter config list                        Every config key, its effective value, and the
                                           config file path
 xrouter config get <key>                   Print one key's value
@@ -174,6 +180,13 @@ Auto Route picks a valid circuit in the family, then orders the candidates using
 Only circuits with a RUNNING primary version are eligible. Circuits that failed recently, or that the platform flags as unhealthy, are demoted to the failover tail — kept, never dropped, so a request still finds a valid circuit. Benching is derived from the local metrics ledger and survives restarts.
 
 See what the router sees: `xrouter metrics` — total runs, misses, credits spent (local ledger), your usage profile, and per-circuit health.
+
+**Routing preferences.** Two soft preferences shape the ranking inside the healthy tier (demoted, never dropped — and fully deterministic, so consecutive requests keep hitting the same circuit and its prefix cache stays warm):
+
+- `prefer_zdr` (default `true`) — zero-data-retention circuits rank above retaining ones. For the hard guarantee use `zdr_only` (requests dead-end rather than route to a retaining circuit).
+- `preferred_country` (default `any`) — circuits hosted in your country rank first, using the platform's per-circuit country data. Authors who declare `provider.regions` in their circuit.json are authoritative (`US`); otherwise the platform GeoIPs the endpoint's public IP (`US~`, best-effort — a CDN edge may report the edge's country, not the origin's). An explicit country outranks the ZDR preference.
+
+**`xrouter optimize` — the AI advisor.** One cheap, user-invoked call to a circuit from your own catalog, over your real ledger stats. It suggests `routing_strategy` / `default_circuit` with a rationale citing your numbers; every suggestion is validated (known enum values, circuit exists, respects your `prefer_zdr` / `preferred_country`) before it is shown, and nothing is written without `--apply`. No per-request AI anywhere — the router stays deterministic and cache-friendly.
 
 ### What gets injected
 
@@ -241,6 +254,9 @@ xrouter config unset default_circuit       # back to Auto Route
 | `default_agent` | an installed agent (`xrouter agent list`) | picked interactively |
 | `default_circuit` | a circuit UID (`xrouter models set`) | Auto Route |
 | `routing_strategy` | `optimal` `balanced` `cheapest` `fastest` `reliable` `weighted` `random` `round-robin` | `optimal` |
+| `prefer_zdr` | `true` `false` | `true` |
+| `preferred_country` | `any` or an ISO 3166-1 alpha-2 code (e.g. `US`, `DE`) | `any` |
+| `zdr_only` | `true` `false` | `false` |
 
 `xrouter config set` validates before writing — an unknown agent, circuit, or enum value is rejected with the valid choices (and a did-you-mean for typos) instead of corrupting the config. A hand-edited `config.json` that no longer parses produces an actionable error naming the file, not a stack trace; unknown keys are dropped with a warning.
 

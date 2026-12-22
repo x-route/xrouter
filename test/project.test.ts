@@ -202,3 +202,19 @@ test("writeConfig: creates the config home if missing", () => {
     cleanup();
   }
 });
+
+test("initProject: default config prefers ZDR and any country", () => {
+  const { dir, cleanup } = withTempConfigHome();
+  try {
+    initProject();
+    const raw = fs.readFileSync(
+      path.join(dir, "xrouter", "config.json"),
+      "utf8",
+    );
+    const config = JSON.parse(raw);
+    assert.equal(config.prefer_zdr, true);
+    assert.equal(config.preferred_country, "any");
+  } finally {
+    cleanup();
+  }
+});

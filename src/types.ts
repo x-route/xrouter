@@ -113,6 +113,16 @@ export interface CatalogCircuit {
   adaptor_uid: string | null;
   /** Whether the circuit/provider retains no request data. */
   zero_data_retention: boolean;
+  /**
+   * Countries where this circuit's endpoints are hosted, author-declared
+   * (`provider.regions` in circuit.json — authoritative). ISO alpha-2 codes.
+   */
+  declared_countries: string[];
+  /**
+   * Countries detected from the endpoints' public IPs (GeoIP — best-effort:
+   * CDN edges may report the edge's country). ISO alpha-2 codes.
+   */
+  detected_countries: string[];
   /** Circuit name on ModelWorks (the `repo_name`). */
   name: string;
   /** Owner username on ModelWorks (the `repo_handle`). */
@@ -163,7 +173,7 @@ export interface XrouterConfig {
   default_circuit?: string;
   /**
    * Routing strategy for family Auto Route models.
-   * Defaults to `fastest`.
+   * Defaults to `optimal`.
    */
   routing_strategy?: RoutingStrategy;
   /**
@@ -172,6 +182,19 @@ export interface XrouterConfig {
    * targets. Defaults to `false`.
    */
   zdr_only?: boolean;
+  /**
+   * Soft preference: rank zero-data-retention circuits above retaining
+   * ones (they stay as failover). Defaults to `true`. Distinct from the
+   * hard `zdr_only` guarantee.
+   */
+  prefer_zdr?: boolean;
+  /**
+   * Soft preference: rank circuits hosted in this country (ISO 3166-1
+   * alpha-2) above the rest; `"any"` disables. Defaults to `"any"`.
+   * Country data is the platform's `detected_countries` — author-declared
+   * regions outrank public-IP GeoIP guesses.
+   */
+  preferred_country?: string;
 }
 
 /** `~/.config/xrouter/state.json` — per-user state (e.g. last agent used). */

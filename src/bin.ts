@@ -45,6 +45,7 @@ import {
   totals,
   usageProfile,
 } from "./metrics.js";
+import { runOptimize } from "./optimize.js";
 import { getWalletTransactions } from "./api.js";
 import { loadManifest, searchFamilies } from "./manifest.js";
 import {
@@ -740,7 +741,9 @@ type WritableConfigKey =
   | "default_agent"
   | "default_circuit"
   | "routing_strategy"
-  | "zdr_only";
+  | "zdr_only"
+  | "prefer_zdr"
+  | "preferred_country";
 
 /**
  * Write one config key — or remove it, when `value` is `undefined` — and
@@ -757,7 +760,9 @@ function writeConfigEntry(key: WritableConfigKey, value: string | undefined): vo
     // Store booleans as real booleans, not the CLI's string form.
     record[key] = BOOLEAN_CONFIG_KEYS.includes(key)
       ? parseBoolean(value)
-      : value;
+      : key === "preferred_country"
+        ? value.trim().toUpperCase()
+        : value;
   }
   writeConfig(config);
 
@@ -1188,19 +1193,60 @@ function fmtCredits(value: number): string {
 /**
  * `xrouter metrics` — derived views of the local routing-stats ledger:
  * totals, the usage profile that drives `optimal` routing, and per-circuit
- * health.
+ * health. Enriches ZDR/country columns from the catalog when one is
+ * resolvable (cached), else shows them as unknown.
  */
-function cmdMetrics(): void {
+async function cmdMetrics(): Promise<void> {
   ensureImported();
   const events = readEvents();
   const summary = totals(events);
   const profile = usageProfile(events);
   const circuits = perCircuit(events);
 
+  // Optional catalog enrichment (cached; never blocks on failure).
+  let circuitMeta = new Map<
+    string,
+    { zdr: boolean; declared: string[]; detected: string[] }
+  >();
+  try {
+    const creds = loadCredentials();
+    const catalog = await loadCatalog({
+      apiBase: getApiBase(creds),
+      token: creds?.access_token,
+      refresh: false,
+    });
+    circuitMeta = new Map(
+      catalog.families
+        .flatMap((f) => f.circuits)
+        .map((c) => [
+          c.circuit_uid,
+          {
+            zdr: c.zero_data_retention,
+            declared: c.declared_countries,
+            detected: c.detected_countries,
+          },
+        ]),
+    );
+  } catch {
+    // Offline / no catalog — the ledger views still render.
+  }
+
   if (isJsonMode()) {
     console.log(
       JSON.stringify(
-        { totals: summary, usage_profile: profile, circuits },
+        {
+          totals: summary,
+          usage_profile: profile,
+          circuits: circuits.map((c) => {
+            const meta = circuitMeta.get(c.circuit_uid);
+            return {
+              ...c,
+              zdr: meta?.zdr ?? null,
+              declared_countries: meta?.declared ?? null,
+              detected_countries: meta?.detected ?? null,
+            };
+          }),
+        },
         null,
         2,
       ),
@@ -1237,28 +1283,123 @@ function cmdMetrics(): void {
     );
   }
 
-  const rows = circuits.map((c) => ({
-    circuit: `${C.dim}${c.circuit_uid}${C.reset}`,
-    family: c.family_id ?? "—",
-    runs: String(c.runs),
-    misses: String(c.misses),
-    state: c.benched
-      ? `${C.red}benched${C.reset}`
-      : c.misses === 0
-        ? `${C.green}healthy${C.reset}`
-        : "watch",
-    lastFailure: c.lastFailureAt ?? "—",
-  }));
+  const rows = circuits.map((c) => {
+    const meta = circuitMeta.get(c.circuit_uid);
+    const country = meta
+      ? [
+          meta.declared.length > 0 ? meta.declared.join(",") : null,
+          meta.detected.length > 0 ? `~${meta.detected.join(",")}` : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || "—"
+      : "—";
+    return {
+      circuit: `${C.dim}${c.circuit_uid}${C.reset}`,
+      family: c.family_id ?? "—",
+      runs: String(c.runs),
+      misses: String(c.misses),
+      zdr: meta ? (meta.zdr ? "yes" : "no") : "—",
+      country,
+      state: c.benched
+        ? `${C.red}benched${C.reset}`
+        : c.misses === 0
+          ? `${C.green}healthy${C.reset}`
+          : "watch",
+      lastFailure: c.lastFailureAt ?? "—",
+    };
+  });
 
   printTable([
     { header: "Circuit", values: rows.map((r) => r.circuit) },
     { header: "Family", values: rows.map((r) => r.family) },
     { header: "Runs", values: rows.map((r) => r.runs) },
     { header: "Misses", values: rows.map((r) => r.misses) },
+    { header: "ZDR", values: rows.map((r) => r.zdr) },
+    { header: "Country", values: rows.map((r) => r.country) },
     { header: "State", values: rows.map((r) => r.state) },
     { header: "Last Failure", values: rows.map((r) => r.lastFailure) },
   ]);
   printFootnote(`Ledger: ${eventsPath()}`);
+}
+
+// ---------------------------------------------------------------------------
+// optimize
+// ---------------------------------------------------------------------------
+
+/**
+ * `xrouter optimize` — the offline AI advisor. One cheap call to a judge
+ * circuit over the user's real ledger stats; suggestions are validated
+ * (enum, catalog, `prefer_zdr`, `preferred_country`) before display, and
+ * only `--apply` writes them.
+ */
+async function cmdOptimize(opts: {
+  judge?: string;
+  apply?: boolean;
+}): Promise<void> {
+  requireAuth();
+  const token = await requireToken();
+  const catalog = await withSpinner("Fetching model catalog…", () =>
+    loadCatalog({
+      apiBase: effectiveApiBase(),
+      token,
+      refresh: false,
+    }),
+  );
+  const config = readConfig();
+  const current = {
+    routing_strategy: (config.routing_strategy as string | undefined) ?? "optimal",
+    default_circuit: (config.default_circuit as string | undefined) ?? "",
+    prefer_zdr: config.prefer_zdr !== false,
+    preferred_country:
+      (config.preferred_country as string | undefined) ?? "any",
+  };
+
+  const result = await runOptimize(
+    { catalog, token, apiBase: effectiveApiBase(), current },
+    { judgeUid: opts.judge },
+  );
+
+  if (result.error) {
+    console.error(result.error);
+    process.exit(1);
+  }
+
+  if (isJsonMode()) {
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+
+  console.log(`Advisor judge: ${result.judgeUid}`);
+  if (result.strategy) {
+    console.log(`Suggested routing_strategy: ${C.green}${result.strategy}${C.reset}`);
+  }
+  if (result.circuitUid) {
+    console.log(`Suggested default_circuit: ${C.green}${result.circuitUid}${C.reset}`);
+  }
+  if (!result.strategy && !result.circuitUid && result.refusals.length === 0) {
+    console.log("No changes suggested — your current routing looks right.");
+  }
+  if (result.rationale) {
+    console.log(`\n${result.rationale}\n`);
+  }
+  for (const refusal of result.refusals) {
+    console.log(`${C.yellow}!${C.reset} ${refusal}`);
+  }
+
+  if (opts.apply) {
+    if (result.strategy) writeConfigEntry("routing_strategy", result.strategy);
+    if (result.circuitUid) writeConfigEntry("default_circuit", result.circuitUid);
+    const applied = [result.strategy && "routing_strategy", result.circuitUid && "default_circuit"]
+      .filter(Boolean)
+      .join(", ");
+    console.log(
+      applied
+        ? `\nApplied to config.json: ${applied}`
+        : "\nNothing applied — no suggestion passed validation.",
+    );
+  } else if (result.strategy || result.circuitUid) {
+    console.log("\nRun again with --apply to write these to config.json.");
+  }
 }
 // ---------------------------------------------------------------------------
 // Build the CLI
@@ -1472,7 +1613,19 @@ function buildCli(): Command {
       "Totals, usage profile, and per-circuit health from the local metrics ledger",
     )
     .action(() => {
-      cmdMetrics();
+      void cmdMetrics();
+    });
+
+  // optimize — the offline AI advisor over the ledger
+  program
+    .command("optimize")
+    .description(
+      "Ask an AI advisor (one cheap circuit call) how to tune your routing from your own stats",
+    )
+    .option("--judge <circuit_uid>", "Pin the advisor judge circuit")
+    .option("--apply", "Write the accepted suggestions to config.json")
+    .action((opts: { judge?: string; apply?: boolean }) => {
+      void cmdOptimize(opts);
     });
 
   program.action(async (opts) => {

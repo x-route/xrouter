@@ -17,6 +17,8 @@ function circuit(overrides: Partial<CatalogCircuit>): CatalogCircuit {
     version_state: "RUNNING",
     adaptor_uid: "ca-a",
     zero_data_retention: false,
+    declared_countries: [],
+    detected_countries: [],
     name: "model-a",
     owner_username: "alice",
     description: "",
@@ -401,4 +403,150 @@ test("router: targets carry the circuit version state", async () => {
   const router = new CatalogRouter(makeCatalog("cheapest"));
   const plan = await router.resolve("family");
   assert.equal(plan!.targets[0].version_state, "RUNNING");
+});
+
+// ---------------------------------------------------------------------------
+// Routing preferences (preferred_country, prefer_zdr)
+// ---------------------------------------------------------------------------
+
+/** Family with country/ZDR-varied members at identical prices. */
+function countryCatalog(): Catalog {
+  const catalog = makeCatalog();
+  catalog.families[0].strategy = undefined;
+  catalog.families[0].circuits = [
+    circuit({
+      circuit_uid: "c-det",
+      adaptor_uid: "ca-det",
+      model_id: "family/alice/det",
+      declared_countries: [],
+      detected_countries: ["DE"],
+    }),
+    circuit({
+      circuit_uid: "c-us",
+      adaptor_uid: "ca-us",
+      model_id: "family/alice/us",
+      declared_countries: ["US"],
+      detected_countries: [],
+    }),
+    circuit({
+      circuit_uid: "c-de",
+      adaptor_uid: "ca-de",
+      model_id: "family/alice/de",
+      declared_countries: ["DE"],
+      detected_countries: [],
+    }),
+  ];
+  return catalog;
+}
+
+test("router: preferred_country ranks declared above detected above unmatched", async () => {
+  const router = new CatalogRouter(countryCatalog(), undefined, undefined, {
+    preferredCountry: "DE",
+  });
+  const plan = await router.resolve("family");
+  assert.deepEqual(
+    plan!.targets.map((t) => t.circuit_uid),
+    ["c-de", "c-det", "c-us"],
+  );
+});
+
+test("router: an explicit country outranks the ZDR soft preference", async () => {
+  const catalog = countryCatalog();
+  // c-de retains data; c-us is ZDR but doesn't match the preferred country.
+  catalog.families[0].circuits.find(
+    (c) => c.circuit_uid === "c-de",
+  )!.zero_data_retention = false;
+  const router = new CatalogRouter(catalog, undefined, undefined, {
+    preferredCountry: "DE",
+  });
+  const plan = await router.resolve("family");
+  assert.deepEqual(
+    plan!.targets.map((t) => t.circuit_uid),
+    ["c-de", "c-det", "c-us"],
+  );
+});
+
+test("router: country 'any' is dormant — ZDR tiering applies instead", async () => {
+  const catalog = countryCatalog();
+  const zdr = circuit({
+    circuit_uid: "c-zdr",
+    adaptor_uid: "ca-zdr",
+    model_id: "family/alice/zdr",
+    zero_data_retention: true,
+  });
+  const retaining = circuit({
+    circuit_uid: "c-keep",
+    adaptor_uid: "ca-keep",
+    model_id: "family/alice/keep",
+    zero_data_retention: false,
+  });
+  catalog.families[0].circuits = [retaining, zdr];
+  const router = new CatalogRouter(catalog);
+  const plan = await router.resolve("family");
+  // ZDR first, retaining kept as failover — demoted, never dropped.
+  assert.deepEqual(
+    plan!.targets.map((t) => t.circuit_uid),
+    ["c-zdr", "c-keep"],
+  );
+});
+
+test("router: prefer_zdr false disables the ZDR tier — pure strategy order", async () => {
+  const catalog = countryCatalog();
+  // Make the surviving countryCatalog member a ZDR circuit…
+  catalog.families[0].circuits[0].zero_data_retention = true;
+  const zdrMember = catalog.families[0].circuits[0];
+  const retaining = circuit({
+    circuit_uid: "c-cheap-nzdr",
+    adaptor_uid: "ca-cheap",
+    model_id: "family/alice/cheapnzdr",
+    zero_data_retention: false,
+    pricing: {
+      input_per_token: 0.0000001,
+      output_per_token: 0.0000001,
+      cache_read_per_token: null,
+    },
+  });
+  catalog.families[0].circuits = [retaining, zdrMember];
+  const off = new CatalogRouter(catalog, undefined, undefined, {
+    preferZdr: false,
+  });
+  const plan = await off.resolve("family");
+  // With the preference off, the cheapest (retaining) circuit wins on price.
+  assert.equal(plan!.targets[0].circuit_uid, "c-cheap-nzdr");
+
+  // With the preference on (default), the ZDR circuit outranks it…
+  const on = new CatalogRouter(catalog);
+  const planOn = await on.resolve("family");
+  assert.equal(planOn!.targets[0].circuit_uid, zdrMember.circuit_uid);
+  // …but the cheap retaining circuit is still in the plan as failover.
+  assert.ok(
+    planOn!.targets.some((t) => t.circuit_uid === "c-cheap-nzdr"),
+  );
+});
+
+test("router: degraded tail keeps the same preference sub-partitions", async () => {
+  const catalog = countryCatalog();
+  // The declared-DE circuit goes red — it must fall to the tail (after all
+  // healthy), not vanish.
+  const de = catalog.families[0].circuits.find(
+    (c) => c.circuit_uid === "c-de",
+  )!;
+  de.stats = {
+    runs: 10,
+    errors: 9,
+    avg_response_time_ms: 100,
+    avg_tokens_per_sec: 500,
+    error_rate: 0.9,
+    availability_3d: 40,
+    availability_status: "red",
+    avg_spend_per_run: 0.01,
+  };
+  const router = new CatalogRouter(catalog, undefined, undefined, {
+    preferredCountry: "DE",
+  });
+  const plan = await router.resolve("family");
+  assert.deepEqual(
+    plan!.targets.map((t) => t.circuit_uid),
+    ["c-det", "c-us", "c-de"],
+  );
 });

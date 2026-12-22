@@ -30,6 +30,8 @@ function makeCatalog(): Catalog {
             version_state: "RUNNING",
             adaptor_uid: "ca-xxx",
             zero_data_retention: true,
+            declared_countries: [],
+            detected_countries: [],
             name: "glm-53",
             owner_username: "novita",
             description: "GLM-5.3 on Novita",

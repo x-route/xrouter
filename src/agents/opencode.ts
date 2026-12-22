@@ -354,6 +354,8 @@ export async function runOpenCodeSession(
           family_id: resolveFamily(uid),
           reason,
         }),
+      preferZdr: ctx.config.prefer_zdr !== false,
+      preferredCountry: ctx.config.preferred_country ?? "any",
     },
   );
   if (zdrOnly) {
