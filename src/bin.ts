@@ -6,6 +6,7 @@
  */
 
 import { Command } from "commander";
+import fs from "node:fs";
 import ora, { type Ora } from "ora";
 
 import {
@@ -45,6 +46,11 @@ import {
   totals,
   usageProfile,
 } from "./metrics.js";
+import {
+  latestSessionLog,
+  listSessionLogs,
+  sessionLogsDir,
+} from "./session_log.js";
 import { runOptimize } from "./optimize.js";
 import { getWalletTransactions } from "./api.js";
 import { loadManifest, searchFamilies } from "./manifest.js";
@@ -1323,6 +1329,55 @@ async function cmdMetrics(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// logs
+// ---------------------------------------------------------------------------
+
+/**
+ * `xrouter logs` — read the persistent session logs
+ * (`~/.config/xrouter/logs/`, one JSONL file per agent session): routed
+ * requests, misses/failovers, token refreshes, in order.
+ */
+function cmdLogs(opts: { list?: boolean; lines?: number }): void {
+  if (opts.list) {
+    const files = listSessionLogs();
+    if (files.length === 0) {
+      console.log(`No session logs yet (${sessionLogsDir()}).`);
+      return;
+    }
+    if (isJsonMode()) {
+      console.log(JSON.stringify(files, null, 2));
+      return;
+    }
+    printTable([
+      {
+        header: "Session",
+        values: files.map((f) => f.split("/").pop() ?? f),
+      },
+    ]);
+    printFootnote(`Logs dir: ${sessionLogsDir()}`);
+    return;
+  }
+
+  const latest = latestSessionLog();
+  if (!latest) {
+    console.log(`No session logs yet (${sessionLogsDir()}).`);
+    return;
+  }
+  const raw = fs.readFileSync(latest, "utf8").trimEnd();
+  const lines = raw.length === 0 ? [] : raw.split("\n");
+  const tail = opts.lines !== undefined ? lines.slice(-opts.lines) : lines;
+  console.log(`${C.dim}${latest}${C.reset}`);
+  for (const line of tail) {
+    console.log(line);
+  }
+  if (lines.length > tail.length) {
+    printFootnote(
+      `… ${lines.length - tail.length} earlier line(s) not shown — use --lines <n>`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // optimize
 // ---------------------------------------------------------------------------
 
@@ -1626,6 +1681,18 @@ function buildCli(): Command {
     .option("--apply", "Write the accepted suggestions to config.json")
     .action((opts: { judge?: string; apply?: boolean }) => {
       void cmdOptimize(opts);
+    });
+
+  // logs — the persistent session logs
+  program
+    .command("logs")
+    .description(
+      "Show the latest session log (routed requests, misses, refreshes)",
+    )
+    .option("--list", "List session logs instead of showing the latest")
+    .option("--lines <n>", "Tail only the last <n> lines of the latest log", (v) => Number(v))
+    .action((opts: { list?: boolean; lines?: number }) => {
+      cmdLogs(opts);
     });
 
   program.action(async (opts) => {

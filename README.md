@@ -118,6 +118,11 @@ xrouter metrics                             Totals (runs, misses, credits spent)
                                          usage profile, per-circuit health
 xrouter --json metrics                    Same, as JSON
 
+xrouter logs                               Show the latest session log (requests,
+                                         misses, token refreshes)
+xrouter logs --list                        List session logs
+xrouter logs --lines 50                    Tail the last 50 lines
+
 xrouter optimize                          Ask the AI advisor how to tune your
                                          routing from your own stats (one cheap
                                          circuit call; prints a suggestion)
@@ -181,6 +186,8 @@ Only circuits with a RUNNING primary version are eligible. Circuits that failed 
 
 See what the router sees: `xrouter metrics` — total runs, misses, credits spent (local ledger), your usage profile, and per-circuit health.
 
+**What xRouter did, and why.** Misses are recorded at every failover seam with a reason — `http_429` (rate limit), `http_5xx` (server error), `http_4xx` (the circuit's vendor auth or model is broken), `sse_error` (error payload mid-stream), `connection` — and fed to the benching rules, so a circuit that keeps failing stops being picked. A miss is recorded even when there is nothing to fail over to. Every session also writes a narrative log to `~/.config/xrouter/logs/session-*.log` — each routed request, the candidate plan, which circuit served and how long it took, every miss and token refresh — read the latest with `xrouter logs` (or `xrouter logs --list`). And the catalog never serves stale data silently: if a refresh fails or the token is missing, a warning prints and lands in the log.
+
 **Routing preferences.** Two soft preferences shape the ranking inside the healthy tier (demoted, never dropped — and fully deterministic, so consecutive requests keep hitting the same circuit and its prefix cache stays warm):
 
 - `prefer_zdr` (default `true`) — zero-data-retention circuits rank above retaining ones. For the hard guarantee use `zdr_only` (requests dead-end rather than route to a retaining circuit).
@@ -201,6 +208,7 @@ xrouter keeps everything in a single global config home — `~/.config/xrouter/`
 ├── config.json      # default_agent, routing_strategy, default_circuit
 ├── state.json       # last_agent
 ├── metrics/         # the routing-stats ledger (runs, misses, usage profile)
+├── logs/            # per-session narrative logs (requests, misses, refreshes)
 ├── runs/            # legacy per-run files (imported into metrics/, then read-only)
 ├── debug.log        # verbose proxy logging (xrouter --debug)
 ├── credentials.json # OAuth tokens (auth login)

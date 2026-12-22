@@ -26,7 +26,7 @@ import type {
   Manifest,
   XrouterConfig,
 } from "../src/types.js";
-import { mockFetch, withTempConfigHome } from "./helpers.js";
+import { mockFetch, withTempConfigHome, type MockResponse } from "./helpers.js";
 
 const API = "https://api.test";
 
@@ -389,4 +389,102 @@ test("findPublicSseAdaptor: null matches, real users don't, type must be SSE", (
   ];
   assert.equal(findPublicSseAdaptor(adaptors), "ca-public");
   assert.equal(findPublicSseAdaptor([]), null);
+});
+
+// ---------------------------------------------------------------------------
+// Stale-cache warnings (the frozen-catalog lesson: never serve expired
+// data silently)
+// ---------------------------------------------------------------------------
+
+test("loadCatalog: warns when a tokenless load serves the stale cache", async () => {
+  const { cleanup } = withTempConfigHome();
+  const mock = mockFetch(routes());
+  try {
+    await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T00:00:00Z"),
+    });
+    const warnings: string[] = [];
+    const served = await loadCatalog({
+      apiBase: API,
+      // No token: the stale cache is the only option.
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T05:00:00Z"),
+      warn: (msg) => warnings.push(msg),
+    });
+    assert.ok(served);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /stale/);
+    assert.match(warnings[0], /auth login/);
+  } finally {
+    mock.cleanup();
+    cleanup();
+  }
+});
+
+test("loadCatalog: warns when refresh resolves nothing usable and stale cache is served", async () => {
+  const { cleanup } = withTempConfigHome();
+  // Seed a good cache first.
+  const good = mockFetch(routes());
+  try {
+    await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T00:00:00Z"),
+    });
+  } finally {
+    good.cleanup();
+  }
+  // Now every circuit fails to resolve (all primary endpoints 500).
+  const broken: Record<string, MockResponse> = { ...routes() };
+  for (const key of Object.keys(broken)) {
+    if (key.includes("/primary")) {
+      broken[key] = { status: 500, body: "upstream down" };
+    }
+  }
+  const mock = mockFetch(broken);
+  try {
+    const warnings: string[] = [];
+    const served = await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T05:00:00Z"),
+      warn: (msg) => warnings.push(msg),
+    });
+    assert.ok(served);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /no usable circuits/);
+    assert.match(warnings[0], /stale cache/);
+  } finally {
+    mock.cleanup();
+    cleanup();
+  }
+});
+
+test("loadCatalog: fresh cache serves silently", async () => {
+  const { cleanup } = withTempConfigHome();
+  const mock = mockFetch(routes());
+  try {
+    await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T00:00:00Z"),
+    });
+    const warnings: string[] = [];
+    await loadCatalog({
+      apiBase: API,
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T00:05:00Z"),
+      warn: (msg) => warnings.push(msg),
+    });
+    assert.deepEqual(warnings, []);
+  } finally {
+    mock.cleanup();
+    cleanup();
+  }
 });

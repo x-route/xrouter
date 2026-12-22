@@ -177,6 +177,13 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         const attempts: Array<ProxyRouteTarget | null> =
           routeTargets.length > 0 ? routeTargets : [null];
 
+        if (routeTargets.length > 0 && isRouterQuery) {
+          opts.onSessionEvent?.("route", {
+            model: extractModel(body),
+            targets: routeTargets.map((t) => t.model_id),
+          });
+        }
+
         for (let i = 0; i < attempts.length; i++) {
           const target = attempts[i];
           if (target) {
@@ -191,9 +198,14 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
               body: body ?? undefined,
             });
 
+            let authRefreshFailed = false;
             if (candidate.status === 401) {
               debug("--- 401 received, refreshing token and retrying ---");
               const refreshed = await opts.refreshToken();
+              opts.onSessionEvent?.("token_refresh", {
+                ok: refreshed,
+                circuit: target?.model_id ?? null,
+              });
               if (refreshed) {
                 headers.authorization = `Bearer ${opts.getAccessToken()}`;
                 candidate = await fetch(targetUrl, {
@@ -201,25 +213,57 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
                   headers,
                   body: body ?? undefined,
                 });
+              } else {
+                authRefreshFailed = true;
               }
             }
 
-            // Retryable upstream status for family routes.
-            if (
-              target &&
-              !isLast &&
-              (candidate.status === 429 || candidate.status >= 500)
-            ) {
+            // Circuit-fatal upstream statuses for family routes:
+            // rate limits, server errors, and vendor-side auth/model
+            // failures. A 401 only counts as vendor-side when our own
+            // token refresh succeeded and the upstream still refused —
+            // otherwise it is our auth problem, not the circuit's health,
+            // and failing over would bench every circuit for no reason.
+            const vendorAuthDead =
+              candidate.status === 401 && !authRefreshFailed;
+            const circuitFatal =
+              candidate.status === 429 ||
+              candidate.status >= 500 ||
+              vendorAuthDead ||
+              candidate.status === 403 ||
+              candidate.status === 404;
+
+            if (target && circuitFatal) {
+              const reason =
+                candidate.status === 429
+                  ? "http_429"
+                  : candidate.status >= 500
+                    ? "http_5xx"
+                    : "http_4xx";
+              // Record the miss even on the last attempt (single-circuit
+              // family): the ledger's bench derivation needs the signal,
+              // and a pinned failing circuit should bench like any other.
+              opts.router?.report?.(target.circuit_uid, false, reason);
+              opts.onSessionEvent?.("miss", {
+                circuit: target.model_id,
+                circuit_uid: target.circuit_uid,
+                reason,
+                status: candidate.status,
+                served_index: i,
+                last_attempt: isLast,
+              });
+              if (!isLast) {
+                debug(
+                  `--- ${target.model_id} returned ${candidate.status} (${reason}), trying next ---`,
+                );
+                await candidate.body?.cancel().catch(() => {});
+                continue;
+              }
+              // Last attempt: pass the failure through — nothing to
+              // fail over to, but the miss is on the ledger now.
               debug(
-                `--- ${target.model_id} returned ${candidate.status}, trying next ---`,
+                `--- ${target.model_id} returned ${candidate.status} (${reason}) on the last attempt ---`,
               );
-              await candidate.body?.cancel().catch(() => {});
-              opts.router?.report?.(
-                target.circuit_uid,
-                false,
-                candidate.status === 429 ? "http_429" : "http_5xx",
-              );
-              continue;
             }
 
             // Peek at the first chunk so an SSE error payload can fail over.
@@ -235,6 +279,13 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
                 );
                 await reader.cancel().catch(() => {});
                 opts.router?.report?.(target.circuit_uid, false, "sse_error");
+                opts.onSessionEvent?.("miss", {
+                  circuit: target.model_id,
+                  circuit_uid: target.circuit_uid,
+                  reason: "sse_error",
+                  served_index: i,
+                  last_attempt: false,
+                });
                 continue;
               }
               bodyReader = reader;
@@ -248,6 +299,14 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           } catch (err) {
             if (target) {
               opts.router?.report?.(target.circuit_uid, false, "connection");
+              opts.onSessionEvent?.("miss", {
+                circuit: target.model_id,
+                circuit_uid: target.circuit_uid,
+                reason: "connection",
+                error: (err as Error).message,
+                served_index: i,
+                last_attempt: isLast,
+              });
             }
             if (isLast) throw err;
             debug(
@@ -262,6 +321,13 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         if (usedTarget) {
           opts.router?.report?.(usedTarget.circuit_uid, upstream.status < 400);
         }
+        opts.onSessionEvent?.("served", {
+          circuit: usedTarget?.model_id ?? null,
+          circuit_uid: usedTarget?.circuit_uid ?? null,
+          served_index: servedIndex,
+          status: upstream.status,
+          duration_ms: Date.now() - startTime,
+        });
 
         // Forward response status + headers.
         res.statusCode = upstream.status;

@@ -926,3 +926,259 @@ test("proxy: an aborted request still counts as routed", async () => {
     upstream.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// http_4xx failover + session events
+// ---------------------------------------------------------------------------
+
+test("proxy: vendor-dead 401 (refresh ok, still 401) fails over and records http_4xx", async () => {
+  const misses: Array<{ uid: string; reason: string }> = [];
+  const upstream = await startUpstream((req, res) => {
+    if (req.url?.includes("ca-dead")) {
+      res.statusCode = 401;
+      res.end(JSON.stringify({ error: "FAILED_TO_AUTH" }));
+      return;
+    }
+    res.setHeader("content-type", "text/event-stream");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => true,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            { circuit_uid: "c-dead", version_uid: "cv", adaptor_uid: "ca-dead", model_id: "family/a/dead" },
+            { circuit_uid: "c-good", version_uid: "cv", adaptor_uid: "ca-good", model_id: "family/a/good" },
+          ],
+        }),
+        report: (uid, ok, reason) => {
+          if (!ok && reason) misses.push({ uid, reason });
+        },
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "family", messages: [{ role: "user", content: "hi" }] }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      assert.deepEqual(misses, [{ uid: "c-dead", reason: "http_4xx" }]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: 401 with failed refresh passes through and records nothing", async () => {
+  const misses: Array<{ uid: string; reason: string }> = [];
+  const upstream = await startUpstream((req, res) => {
+    res.statusCode = 401;
+    res.end("unauthorized");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            { circuit_uid: "c-a", version_uid: "cv", adaptor_uid: "ca-a", model_id: "family/a/x" },
+            { circuit_uid: "c-b", version_uid: "cv", adaptor_uid: "ca-b", model_id: "family/a/y" },
+          ],
+        }),
+        report: (uid, ok, reason) => {
+          if (!ok && reason) misses.push({ uid, reason });
+        },
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "family", messages: [{ role: "user", content: "hi" }] }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      // Our auth is broken (refresh failed): pass through, no circuit
+      // misses — this is not a circuit-health signal.
+      assert.equal(res.status, 401);
+      assert.deepEqual(misses, []);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: 403 fails over with http_4xx", async () => {
+  const misses: Array<{ uid: string; reason: string }> = [];
+  const upstream = await startUpstream((req, res) => {
+    if (req.url?.includes("ca-bad")) {
+      res.statusCode = 403;
+      res.end("forbidden");
+      return;
+    }
+    res.setHeader("content-type", "text/event-stream");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => true,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            { circuit_uid: "c-bad", version_uid: "cv", adaptor_uid: "ca-bad", model_id: "family/a/bad" },
+            { circuit_uid: "c-good", version_uid: "cv", adaptor_uid: "ca-good", model_id: "family/a/good" },
+          ],
+        }),
+        report: (uid, ok, reason) => {
+          if (!ok && reason) misses.push({ uid, reason });
+        },
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "family", messages: [{ role: "user", content: "hi" }] }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      assert.deepEqual(misses, [{ uid: "c-bad", reason: "http_4xx" }]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: a single-circuit family records the miss even without failover", async () => {
+  const misses: Array<{ uid: string; reason: string }> = [];
+  const upstream = await startUpstream((req, res) => {
+    res.statusCode = 500;
+    res.end("boom");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => true,
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            { circuit_uid: "c-only", version_uid: "cv", adaptor_uid: "ca-only", model_id: "family/a/only" },
+          ],
+        }),
+        report: (uid, ok, reason) => {
+          if (!ok && reason) misses.push({ uid, reason });
+        },
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "family", messages: [{ role: "user", content: "hi" }] }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      // No failover possible — the 500 passes through, but the miss is
+      // on the ledger so the bench derivation sees it.
+      assert.equal(res.status, 500);
+      assert.deepEqual(misses, [{ uid: "c-only", reason: "http_5xx" }]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: session events narrate route, served, and misses", async () => {
+  const events: Array<{ type: string; data: Record<string, unknown> }> = [];
+  const upstream = await startUpstream((req, res) => {
+    if (req.url?.includes("ca-bad")) {
+      res.statusCode = 429;
+      res.end("slow down");
+      return;
+    }
+    res.setHeader("content-type", "text/event-stream");
+    res.end("data: ok\n\n");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => true,
+      onSessionEvent: (type, data) => events.push({ type, data }),
+      router: {
+        resolve: async () => ({
+          model: "family",
+          targets: [
+            { circuit_uid: "c-bad", version_uid: "cv", adaptor_uid: "ca-bad", model_id: "family/a/bad" },
+            { circuit_uid: "c-good", version_uid: "cv", adaptor_uid: "ca-good", model_id: "family/a/good" },
+          ],
+        }),
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/router/query/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "family", messages: [{ role: "user", content: "hi" }] }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      const types = events.map((e) => e.type);
+      assert.ok(types.includes("route"), "route event");
+      assert.ok(types.includes("miss"), "miss event");
+      assert.ok(types.includes("served"), "served event");
+      const miss = events.find((e) => e.type === "miss");
+      assert.equal(miss?.data.reason, "http_429");
+      const served = events.find((e) => e.type === "served");
+      assert.equal(served?.data.circuit, "family/a/good");
+      assert.equal(served?.data.served_index, 1);
+      assert.equal(typeof served?.data.duration_ms, "number");
+      const route = events.find((e) => e.type === "route");
+      assert.deepEqual(route?.data.targets, ["family/a/bad", "family/a/good"]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});

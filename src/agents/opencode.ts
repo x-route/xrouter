@@ -31,6 +31,7 @@ import {
   deriveSessionSummary,
   renderSessionSummary,
 } from "../session_summary.js";
+import { openSessionLog } from "../session_log.js";
 import { startProxy } from "../proxy.js";
 import { CatalogRouter } from "../router.js";
 import type {
@@ -349,6 +350,21 @@ export async function runOpenCodeSession(
   const sessionStartMark = readEvents().length;
   const profile = usageProfile();
 
+  // Persistent narrative log for this session (~/.config/xrouter/logs/):
+  // routed requests, misses, refreshes — so "what did xrouter do?" is
+  // answerable after the fact. Best-effort by construction.
+  const sessionLog = openSessionLog();
+  sessionLog.log("launch", {
+    agent: target.name,
+    api_base: ctx.apiBase,
+    strategy: ctx.config.routing_strategy ?? "optimal",
+    prefer_zdr: ctx.config.prefer_zdr !== false,
+    preferred_country: ctx.config.preferred_country ?? "any",
+    catalog_generated_at: ctx.catalog.generated_at,
+    catalog_expires_at: ctx.catalog.expires_at,
+    stale_catalog: Date.parse(ctx.catalog.expires_at) < Date.now(),
+  });
+
   const router = new CatalogRouter(
     ctx.catalog,
     ctx.config.routing_strategy ?? "optimal",
@@ -402,6 +418,7 @@ export async function runOpenCodeSession(
           }
         : undefined,
     onDebug: opts.debug ? (entry: string) => writeDebug(entry) : undefined,
+    onSessionEvent: (type, data) => sessionLog.log(type, data),
     onRunComplete: opts.print
       ? undefined
       : (runUid: string, servedIndex: number) => {
@@ -533,6 +550,8 @@ export async function runOpenCodeSession(
   });
 
   target.cleanup?.();
+
+  sessionLog.log("exit", { exit_code: exitCode });
 
   try {
     fs.unlinkSync(configFile);
