@@ -81,6 +81,13 @@ export interface LoadCatalogOptions {
   refresh?: boolean;
   /** Override the clock (tests). */
   now?: Date;
+  /**
+   * Sink for stale-cache warnings. Defaults to stderr. Called at most
+   * once per load, and only when expired data is being served — a
+   * silently stale catalog is how the 2026-12 frozen-catalog incident
+   * stayed invisible for two weeks.
+   */
+  warn?: (message: string) => void;
 }
 
 /**
@@ -94,6 +101,8 @@ export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
   const hash = manifestHash(manifest);
   const now = opts.now ?? new Date();
   const apiBase = opts.apiBase.replace(/\/$/, "");
+  const warn =
+    opts.warn ?? ((message: string) => process.stderr.write(message + "\n"));
 
   const cached = readCache();
   if (
@@ -108,6 +117,11 @@ export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
 
   if (!opts.token) {
     if (cached && cached.api_base === apiBase && cached.manifest_hash === hash) {
+      warn(
+        `[xrouter] warning: catalog cache is stale (from ${cached.generated_at}) ` +
+          "and no auth token to refresh it — serving cached data. " +
+          "Run `xrouter auth login` then `xrouter models list --refresh`.",
+      );
       return cached;
     }
     throw new Error("Not logged in. Run `xrouter auth login` first.");
@@ -126,6 +140,11 @@ export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
     f.circuits.some((c) => c.available),
   );
   if (!anyAvailable && cached && cached.api_base === apiBase) {
+    warn(
+      `[xrouter] warning: catalog refresh resolved no usable circuits — ` +
+        `serving stale cache from ${cached.generated_at}. ` +
+        "Check connectivity/API status, then run `xrouter models list --refresh`.",
+    );
     return cached;
   }
 

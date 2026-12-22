@@ -306,6 +306,13 @@ export interface ProxyOptions {
   onLog?: (method: string, path: string, status: number) => void;
   onDebug?: (entry: string) => void;
   /**
+   * Narrative event sink for the persistent session log
+   * (`~/.config/xrouter/logs/`): routed requests, served responses,
+   * misses, and token refreshes, in order. Never on the wire path —
+   * the sink must be best-effort.
+   */
+  onSessionEvent?: (type: string, data: Record<string, unknown>) => void;
+  /**
    * Fired when a run completes (stream end, or immediately for a bodyless
    * response) with the run uid and the index of the candidate that served
    * (0 = first choice; >0 = a failover won). The consumer appends the run

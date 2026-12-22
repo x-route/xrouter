@@ -108,3 +108,8 @@ test("suggestCommand: far tokens get no suggestion", () => {
   assert.equal(suggestCommand("zzzzzz", TOP_LEVEL_COMMANDS), null);
   assert.equal(suggestCommand("", TOP_LEVEL_COMMANDS), null);
 });
+
+test("TOP_LEVEL_COMMANDS: includes the logs command", () => {
+  assert.ok(TOP_LEVEL_COMMANDS.includes("logs"));
+  assert.equal(suggestCommand("log", TOP_LEVEL_COMMANDS), "logs");
+});
