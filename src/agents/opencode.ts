@@ -24,8 +24,13 @@ import {
   appendRunRecord,
   ensureImported,
   isBenched as isLedgerBenched,
+  readEvents,
   usageProfile,
 } from "../metrics.js";
+import {
+  deriveSessionSummary,
+  renderSessionSummary,
+} from "../session_summary.js";
 import { startProxy } from "../proxy.js";
 import { CatalogRouter } from "../router.js";
 import type {
@@ -339,6 +344,9 @@ export async function runOpenCodeSession(
   const resolveFamily = (circuitUid: string): string | null =>
     familyOfCircuit.get(circuitUid) ?? null;
   ensureImported(resolveFamily);
+  // Session mark for the exit summary: everything appended from here on
+  // belongs to this session (the legacy import has already run).
+  const sessionStartMark = readEvents().length;
   const profile = usageProfile();
 
   const router = new CatalogRouter(
@@ -378,6 +386,10 @@ export async function runOpenCodeSession(
   // The wire is never touched: the proxy routes, bills, and records.
   // Context management belongs to the agent harness.
 
+  // Run-record fetches still in flight at exit — the exit summary drains
+  // them (bounded) so the last runs land in the ledger before it's read.
+  const pendingRunFetches = new Set<Promise<unknown>>();
+
   const proxy: ProxyHandle = await startProxy({
     apiBase: ctx.apiBase,
     getAccessToken: ctx.getAccessToken,
@@ -393,7 +405,7 @@ export async function runOpenCodeSession(
     onRunComplete: opts.print
       ? undefined
       : (runUid: string, servedIndex: number) => {
-          void (async () => {
+          const fetch = (async () => {
             try {
               const creds = loadCredentials();
               if (!creds) return;
@@ -414,6 +426,8 @@ export async function runOpenCodeSession(
               // Silent — don't crash the proxy on history save failures.
             }
           })();
+          pendingRunFetches.add(fetch);
+          void fetch.finally(() => pendingRunFetches.delete(fetch));
         },
   });
 
@@ -527,6 +541,28 @@ export async function runOpenCodeSession(
   }
 
   proxy.close();
+
+  // Session summary (never in --print mode, where history recording is
+  // off): drain the last in-flight run fetches, read the ledger delta,
+  // print one line per serving circuit. Best-effort — a summary failure
+  // must never change the exit code.
+  if (!opts.print) {
+    try {
+      await Promise.race([
+        Promise.allSettled([...pendingRunFetches]),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+      const summary = deriveSessionSummary(
+        readEvents(),
+        sessionStartMark,
+        proxy.routedRequests(),
+        ctx.catalog,
+      );
+      process.stderr.write(renderSessionSummary(summary) + "\n");
+    } catch {
+      // Ignore — the summary is cosmetic.
+    }
+  }
 
   if (debugFd !== undefined) {
     try {

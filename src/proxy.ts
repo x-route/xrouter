@@ -19,6 +19,10 @@ import type {
 
 /** Start a local HTTP reverse proxy on a random port (`127.0.0.1`). */
 export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
+  // Ephemeral session counter: one per routed chat-completion query
+  // (attempts, including aborted ones). Never persisted — the ledger
+  // owns durable facts; this counts what never became one.
+  let routedRequests = 0;
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       const startTime = Date.now();
@@ -116,6 +120,8 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
             });
             return;
           }
+          // Counted once per request, not per failover attempt.
+          routedRequests++;
           routeTargets = plan.targets;
           targetUrl = buildRouteUrl(opts.apiBase, routeTargets[0], incomingUrl);
           debug(
@@ -375,7 +381,11 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         return;
       }
       const port = (addr as { port: number }).port;
-      resolve({ port, close: () => server.close() });
+      resolve({
+        port,
+        close: () => server.close(),
+        routedRequests: () => routedRequests,
+      });
     });
 
     server.on("error", reject);
