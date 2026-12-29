@@ -1,0 +1,159 @@
+/**
+ * Tests for the Abacus agent plugin: the env bridge between abacus and
+ * the ModelWorks proxy, the spawn spec (protocol pin + passthrough
+ * args), and the agent metadata the registry surfaces.
+ *
+ * Pure parts only — the live wire format (chat-completions over the
+ * proxy) is exercised by launching `xrouter agent abacus` for real.
+ *
+ * @module
+ */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  abacusAgent,
+  abacusTarget,
+  buildAbacusEnv,
+} from "../src/agents/abacus.js";
+import type { AgentSessionRuntime } from "../src/agents/session.js";
+import type { Catalog, XrouterConfig } from "../src/types.js";
+
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+/** A minimal catalog with one available circuit in the default family. */
+function fixtureCatalog(): Catalog {
+  return {
+    version: 1,
+    manifest_hash: "hash",
+    api_base: "https://api.test",
+    generated_at: "2026-01-01T00:00:00Z",
+    expires_at: "2026-01-01T00:15:00Z",
+    families: [
+      {
+        id: "gpt-x",
+        name: "GPT X",
+        vendor: "OpenAI",
+        default: true,
+        circuits: [
+          {
+            circuit_uid: "c-gpt-fast",
+            version_uid: "cv-gpt-fast",
+            version_state: "RUNNING",
+            adaptor_uid: "ad-1",
+            zdr_verified: true,
+            declared_countries: [],
+            detected_countries: [],
+            name: "gpt-fast",
+            owner_username: "alice",
+            description: "",
+            family_id: "gpt-x",
+            model_id: "gpt-x/alice/gpt-fast",
+            weight: 1,
+            enabled: true,
+            pricing: null,
+            stats: null,
+            available: true,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+function fixtureRuntime(overrides: Partial<AgentSessionRuntime> = {}): AgentSessionRuntime {
+  return {
+    name: "abacus",
+    proxyPort: 45678,
+    apiBase: "https://api.test",
+    defaultModel: "gpt-x",
+    debug: () => {},
+    ...overrides,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// The env bridge
+// ---------------------------------------------------------------------------
+
+test("buildAbacusEnv: points abacus at the local proxy with the model pinned", () => {
+  const env = buildAbacusEnv(45678, "gpt-x");
+  assert.equal(env.ABACUS_BASE_URL, "http://127.0.0.1:45678");
+  // Dummy key — the proxy replaces the Authorization header wholesale.
+  assert.equal(env.ABACUS_API_KEY, "xrouter");
+  assert.equal(env.ABACUS_MODEL, "gpt-x");
+  assert.equal(Object.keys(env).length, 3);
+});
+
+test("buildAbacusEnv: circuit model ids pass through unmodified", () => {
+  const env = buildAbacusEnv(1234, "gpt-x/alice/gpt-fast");
+  assert.equal(env.ABACUS_MODEL, "gpt-x/alice/gpt-fast");
+  assert.equal(env.ABACUS_BASE_URL, "http://127.0.0.1:1234");
+});
+
+// ---------------------------------------------------------------------------
+// The spawn spec
+// ---------------------------------------------------------------------------
+
+test("abacusTarget.prepare: pins chat-completions and passes user args through", () => {
+  const spec = abacusTarget.prepare(
+    "abacus",
+    fixtureRuntime(),
+    { args: ["-p", "hello"], verbose: false, debug: false, print: false },
+  );
+  assert.equal(spec.command, "abacus");
+  // The protocol pin must come before passthrough args so abacus cannot
+  // resolve a different wire format from its own config.
+  assert.deepEqual(spec.args, [
+    "--protocol",
+    "chat-completions",
+    "-p",
+    "hello",
+  ]);
+  assert.deepEqual(spec.env, buildAbacusEnv(45678, "gpt-x"));
+});
+
+test("abacusTarget.prepare: works with empty passthrough args", () => {
+  const spec = abacusTarget.prepare(
+    "abacus",
+    fixtureRuntime(),
+    { args: [], verbose: false, debug: false, print: false },
+  );
+  assert.deepEqual(spec.args, ["--protocol", "chat-completions"]);
+});
+
+// ---------------------------------------------------------------------------
+// Agent plugin metadata + buildConfig
+// ---------------------------------------------------------------------------
+
+test("abacusAgent: registry-facing metadata is complete", () => {
+  assert.equal(abacusAgent.name, "abacus");
+  assert.equal(abacusAgent.binary, "abacus");
+  assert.ok(abacusAgent.description.length > 0);
+  assert.ok(abacusAgent.installHints.length > 0);
+  for (const hint of abacusAgent.installHints) {
+    assert.ok(hint.includes("abacus"), `hint should name the binary: ${hint}`);
+  }
+});
+
+test("abacusAgent.buildConfig: resolves the default model through the catalog", () => {
+  const config: XrouterConfig = {
+    version: 1,
+    routing_strategy: "optimal",
+    prefer_zdr: true,
+    preferred_country: "any",
+  };
+  const env = abacusAgent.buildConfig({
+    proxyPort: 45678,
+    apiBase: "https://api.test",
+    getAccessToken: () => "token",
+    catalog: fixtureCatalog(),
+    config,
+  });
+  // No default_circuit → the default family id (auto-route).
+  assert.equal(env.ABACUS_MODEL, "gpt-x");
+  assert.equal(env.ABACUS_BASE_URL, "http://127.0.0.1:45678");
+});

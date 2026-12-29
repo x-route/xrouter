@@ -12,6 +12,7 @@
 
 import { hasBinary, hasBinaryAt } from "./detect.js";
 import type { Agent } from "./types.js";
+import { abacusAgent } from "./abacus.js";
 import { opencodeAgent } from "./opencode.js";
 import { opencodeDesktopAgent } from "./opencode-desktop.js";
 
@@ -21,6 +22,7 @@ export { hasBinary, hasBinaryAt } from "./detect.js";
 export const BUILTIN_AGENTS: Agent[] = [
   opencodeAgent,
   opencodeDesktopAgent,
+  abacusAgent,
 ];
 
 /** Is this agent's binary installed (on PATH or at a known location)? */

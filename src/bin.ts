@@ -64,8 +64,9 @@ import {
   writeState,
   xrouterDir,
 } from "./project.js";
-import { runOnboarding } from "./onboarding.js";
+import { runHarnessStep, runModelStep, runOnboarding } from "./onboarding.js";
 import {
+  buildAgentCandidates,
   buildModelCandidates,
   fuzzySelect,
   resolveModelQuery,
@@ -120,12 +121,16 @@ function requireAuth(): void {
 
 /**
  * `xrouter init` — the setup wizard. One command, three steps:
- *   1. Log in to ModelWorks (skipped when already logged in).
- *   2. Pick a default model.
- *   3. Set the default agent (opencode-only for now).
+ *   1. Pick the default agent harness — the first-run menu, a scan of
+ *      what is installed (the Abacus-style provider choice, asked of
+ *      harnesses since xrouter is the model provider).
+ *   2. Log in to ModelWorks (skipped when already logged in).
+ *   3. Pick a default model.
  *
  * Steps already completed (tracked in state.json) are skipped unless
- * `--force` is given, so re-running `xrouter init` is always safe.
+ * `--force` is given, so re-running `xrouter init` is always safe — and
+ * the harness menu re-scans PATH, so a newly installed harness shows up
+ * with `xrouter init --force`.
  */
 async function cmdInit(opts: { force?: boolean }): Promise<void> {
   const force = opts.force ?? false;
@@ -161,9 +166,12 @@ async function cmdInit(opts: { force?: boolean }): Promise<void> {
     ) {
       model = `Auto Route — ${config.default_circuit}`;
     }
+    printStepDone(
+      "Pick your default agent harness",
+      `already set: ${config.default_agent ?? "(none)"}`,
+    );
     printStepDone("Log in to ModelWorks", "already connected");
     printStepDone(`Pick a default model — ${model}`);
-    printStepDone(`Set the default agent — ${config.default_agent ?? "(none)"}`);
     await walletCheckStep();
     console.log();
     console.log(
@@ -174,7 +182,12 @@ async function cmdInit(opts: { force?: boolean }): Promise<void> {
     return;
   }
 
-  // Step 1: log in to ModelWorks.
+  // Step 1: pick the default agent harness — the first-run menu. Needs no
+  // login, catalog, or wallet: a pure scan of which harnesses are
+  // installed on this machine.
+  await runHarnessStep({ force });
+
+  // Step 2: log in to ModelWorks.
   if (loadCredentials()) {
     printStepDone("Log in to ModelWorks", "already connected");
   } else {
@@ -195,11 +208,11 @@ async function cmdInit(opts: { force?: boolean }): Promise<void> {
     printStepDone("Log in to ModelWorks");
   }
 
-  // Step 2: verify the wallet has credits (routing fails on an empty wallet).
+  // Step 3: verify the wallet has credits (routing fails on an empty wallet).
   await walletCheckStep();
 
-  // Steps 3 + 4: default model, default agent.
-  await runOnboarding({ force });
+  // Step 4: pick a default model.
+  await runModelStep({ force });
 
   const after = readState();
   if (after.onboarded_model && after.onboarded_agent) {
@@ -724,8 +737,25 @@ async function cmdAgentDescribe(name: string): Promise<void> {
 }
 
 async function cmdAgentSet(name?: string): Promise<void> {
-  // No argument defaults to opencode — the only supported agent for now.
-  const target = name ?? "opencode";
+  // No argument → pick interactively from the installed harnesses
+  // (auto when exactly one is installed — same rule as the wizard).
+  let target = name;
+  if (!target) {
+    const available = listAvailableAgents();
+    if (available.length === 0) {
+      console.error("No supported agent harness is installed on this machine.");
+      console.error(
+        `Run \`xrouter agent list\` for the supported names and how to install them.`,
+      );
+      process.exit(1);
+    }
+    const picked = await pickAgentInteractive();
+    if (!picked) {
+      console.log("Aborted.");
+      return;
+    }
+    target = picked;
+  }
   const agent = getAgent(target);
   if (!agent) {
     console.error(`Unknown agent: ${target}`);
@@ -937,28 +967,14 @@ function cmdConfigPath(): void {
 async function pickAgentInteractive(): Promise<string | null> {
   const available = listAvailableAgents();
   if (available.length === 0) return null;
+  // One installed harness — no pointless prompt.
+  if (available.length === 1) return available[0].name;
 
-  const readline = await import("node:readline/promises");
-  const { stdin, stdout } = process;
-  const rl = readline.createInterface({ input: stdin, output: stdout });
-
-  console.log("\nNo default agent set. Pick one:\n");
-  available.forEach((agent, i) => {
-    console.log(`  ${i + 1}) ${agent.name} — ${agent.description}`);
+  const picked = await fuzzySelect(buildAgentCandidates(available, "opencode"), {
+    title: "Pick your default agent",
   });
-  console.log("");
-
-  try {
-    const answer = await rl.question(`Pick an agent [1-${available.length}]: `);
-    const idx = parseInt(answer.trim(), 10) - 1;
-    if (isNaN(idx) || idx < 0 || idx >= available.length) {
-      console.error("Invalid selection.");
-      return null;
-    }
-    return available[idx].name;
-  } finally {
-    rl.close();
-  }
+  // buildAgentCandidates carries the agent name in circuitUid.
+  return picked?.circuitUid ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1484,7 +1500,7 @@ function buildCli(): Command {
   program
     .command("init")
     .description(
-      "Run the setup wizard: log in, verify your wallet, pick a default model and agent",
+      "Run the setup wizard: pick your agent harness, log in, verify your wallet, pick a default model",
     )
     .option("--force", "Reset config and re-run all setup steps")
     .action(async (opts) => {
@@ -1578,6 +1594,16 @@ function buildCli(): Command {
     .action(async (opts) => {
       requireAuth();
       await cmdAgentLaunch("opencode-desktop", [], opts);
+    });
+
+  agent
+    .command("abacus [args...]")
+    .description("Launch Abacus with ModelWorks models")
+    .option("--print", "Show injected launch env, don't launch")
+    .allowUnknownOption(true)
+    .action(async (args, opts) => {
+      requireAuth();
+      await cmdAgentLaunch("abacus", args ?? [], opts);
     });
 
   agent

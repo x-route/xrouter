@@ -303,6 +303,11 @@ export interface ProxyOptions {
   refreshToken: () => Promise<boolean>;
   /** Optional model router for `/router/query` requests. */
   router?: ProxyRouter;
+  /**
+   * Catalog for answering OpenAI-conventional `GET /models` locally
+   * (harnesses with host-only base URLs, e.g. abacus).
+   */
+  catalog?: Catalog;
   onLog?: (method: string, path: string, status: number) => void;
   onDebug?: (entry: string) => void;
   /**

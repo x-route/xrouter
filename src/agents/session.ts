@@ -1,0 +1,409 @@
+/**
+ * Shared agent-session runner — the harness-agnostic launch pipeline
+ * behind every agent plugin: metrics-ledger bootstrap, session log,
+ * router + local proxy, child spawn with signal forwarding, and the
+ * exit summary.
+ *
+ * OpenCode targets (CLI, desktop) implement {@link AgentSessionTarget}
+ * by generating a config file; env-driven harnesses (abacus) just
+ * return environment variables. Everything that is the same for every
+ * harness — routing, billing, run recording, the `--print`/`--debug`
+ * plumbing — lives here once, so a new harness cannot let its launch
+ * drift from the others.
+ *
+ * @module
+ */
+
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+import { getConfigDir, loadCredentials, refreshToken } from "../auth.js";
+import { resolveDefaultModel } from "../catalog.js";
+import { fetchRunFromApi } from "../history.js";
+import {
+  appendMiss,
+  appendRunRecord,
+  ensureImported,
+  isBenched as isLedgerBenched,
+  readEvents,
+  usageProfile,
+} from "../metrics.js";
+import {
+  deriveSessionSummary,
+  renderSessionSummary,
+} from "../session_summary.js";
+import { openSessionLog } from "../session_log.js";
+import { startProxy } from "../proxy.js";
+import { CatalogRouter } from "../router.js";
+import type { Catalog, Credentials, RunCircuitInfo } from "../types.js";
+import type { AgentContext, LaunchOptions, LaunchResult } from "./types.js";
+
+import buildInfo from "../build-info.json" with { type: "json" };
+const XR_BUILD = `${buildInfo.version}+${buildInfo.build} (${buildInfo.commit}${buildInfo.dirty ? "-dirty" : ""})`;
+
+// ---------------------------------------------------------------------------
+// Target interface
+// ---------------------------------------------------------------------------
+
+/** How to spawn the harness once the proxy is up and routing is ready. */
+export interface AgentSpawnSpec {
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+}
+
+/** Runtime facts a target needs to build its spawn spec. */
+export interface AgentSessionRuntime {
+  /** The name of the agent being launched (for logs). */
+  name: string;
+  /** Port of the local auth-injecting proxy. */
+  proxyPort: number;
+  /** Upstream API base the proxy forwards to. */
+  apiBase: string;
+  /** Default model id (family id or circuit model_id) to open with. */
+  defaultModel: string;
+  /** Extend the `--debug` log (a no-op when debugging is off). */
+  debug: (line: string) => void;
+}
+
+/**
+ * One harness launched through the shared runner. The target resolves
+ * its own binary, describes how to spawn it against the live proxy
+ * (`prepare`), renders `--print` output, and cleans up after exit.
+ */
+export interface AgentSessionTarget {
+  /** Name used in logs and hints. */
+  name: string;
+  /** Resolve the app/binary. Return null when it is not installed. */
+  resolve(): unknown | null;
+  /** Human-readable resolution for `--debug` (optional). */
+  describe?(resolved: unknown): string | undefined;
+  /** Print install instructions when `resolve()` returns null. */
+  printInstallHint(): void;
+  /** Build the spawn command/env once the proxy is up. */
+  prepare(
+    resolved: unknown,
+    runtime: AgentSessionRuntime,
+    opts: LaunchOptions,
+  ): AgentSpawnSpec;
+  /** Render the `--print` output (proxy is up, nothing is spawned). */
+  printRuntime?(runtime: AgentSessionRuntime): void;
+  /** Restore any external state after the child exits. */
+  cleanup?(): void;
+}
+
+// ---------------------------------------------------------------------------
+// Run-record plumbing (shared)
+// ---------------------------------------------------------------------------
+
+/** Build a run-history lookup from the catalog. */
+function buildRunCircuitLookup(catalog: Catalog): Record<string, RunCircuitInfo> {
+  const lookup: Record<string, RunCircuitInfo> = {};
+  for (const family of catalog.families) {
+    for (const circuit of family.circuits) {
+      lookup[circuit.circuit_uid] = {
+        circuit_name: circuit.name,
+        owner_username: circuit.owner_username,
+      };
+    }
+  }
+  return lookup;
+}
+
+/** Resolve the caller's username from the API (for run history records). */
+async function resolveCallerUsername(creds: Credentials): Promise<string> {
+  try {
+    const res = await fetch(`${creds.api_base}/api/users/token`, {
+      headers: { Authorization: `Bearer ${creds.access_token}` },
+    });
+    if (res.ok) {
+      const body = (await res.json()) as { payload?: { username?: string } };
+      return body.payload?.username ?? creds.user_uid;
+    }
+  } catch {
+    // Fall back to user_uid.
+  }
+  return creds.user_uid;
+}
+
+// ---------------------------------------------------------------------------
+// The runner
+// ---------------------------------------------------------------------------
+
+/**
+ * Start the local proxy, hand the target everything it needs to spawn,
+ * and keep the session alive until the child exits. Used by every
+ * agent plugin — the harness-specific parts are the target's.
+ */
+export async function runAgentSession(
+  ctx: AgentContext,
+  opts: LaunchOptions,
+  target: AgentSessionTarget,
+): Promise<LaunchResult> {
+  const resolved = target.resolve();
+  if (opts.debug) {
+    const label = resolved
+      ? (target.describe?.(resolved) ?? "installed")
+      : "null";
+    console.error(`[xrouter] resolved ${target.name}: ${label}`);
+  }
+  if (!opts.print && !resolved) {
+    target.printInstallHint();
+    return { exitCode: 1, proxyPort: 0 };
+  }
+
+  // Debug log file.
+  let debugFd: number | undefined;
+  const writeDebug = (entry: string) => {
+    if (debugFd !== undefined) {
+      fs.writeSync(debugFd, entry + "\n");
+    }
+  };
+  if (opts.debug && !opts.print) {
+    const debugPath = path.join(getConfigDir(), "debug.log");
+    try {
+      fs.writeFileSync(debugPath, "");
+      debugFd = fs.openSync(debugPath, "a");
+    } catch {
+      const fallback = `/tmp/xrouter-debug-${Date.now()}.log`;
+      fs.writeFileSync(fallback, "");
+      debugFd = fs.openSync(fallback, "a");
+    }
+    process.stderr.write(`[xrouter] debug log: ${debugPath}\n`);
+  }
+
+  const zdrOnly = ctx.config.zdr_only === true;
+
+  // Metrics ledger — the single source of truth for routing stats. Import
+  // legacy run files once (idempotent), then derive the usage profile that
+  // drives `optimal` pricing and wire the ledger-backed router hooks.
+  const familyOfCircuit = new Map<string, string>();
+  for (const family of ctx.catalog.families) {
+    for (const circuit of family.circuits) {
+      familyOfCircuit.set(circuit.circuit_uid, family.id);
+    }
+  }
+  const resolveFamily = (circuitUid: string): string | null =>
+    familyOfCircuit.get(circuitUid) ?? null;
+  ensureImported(resolveFamily);
+  // Session mark for the exit summary: everything appended from here on
+  // belongs to this session (the legacy import has already run).
+  const sessionStartMark = readEvents().length;
+  const profile = usageProfile();
+
+  // Persistent narrative log for this session (~/.config/xrouter/logs/):
+  // routed requests, misses, refreshes — so "what did xrouter do?" is
+  // answerable after the fact. Best-effort by construction.
+  const sessionLog = openSessionLog();
+  sessionLog.log("launch", {
+    agent: target.name,
+    api_base: ctx.apiBase,
+    strategy: ctx.config.routing_strategy ?? "optimal",
+    prefer_zdr: ctx.config.prefer_zdr !== false,
+    preferred_country: ctx.config.preferred_country ?? "any",
+    catalog_generated_at: ctx.catalog.generated_at,
+    catalog_expires_at: ctx.catalog.expires_at,
+    stale_catalog: Date.parse(ctx.catalog.expires_at) < Date.now(),
+  });
+
+  const router = new CatalogRouter(
+    ctx.catalog,
+    ctx.config.routing_strategy ?? "optimal",
+    zdrOnly,
+    {
+      profile,
+      isBenched: (uid) => isLedgerBenched(uid),
+      onMiss: (uid, reason) =>
+        appendMiss({
+          circuit_uid: uid,
+          family_id: resolveFamily(uid),
+          reason,
+        }),
+      preferZdr: ctx.config.prefer_zdr !== false,
+      preferredCountry: ctx.config.preferred_country ?? "any",
+    },
+  );
+  if (zdrOnly) {
+    // zdr_only guarantees privacy at the cost of availability: warn
+    // at launch when a family's entire circuit set retains data, so
+    // requests to it will dead-end instead of failing silently.
+    for (const family of ctx.catalog.families) {
+      const routable = family.circuits.filter(
+        (c) => c.available && c.enabled && c.adaptor_uid,
+      );
+      if (routable.length > 0 && !routable.some((c) => c.zdr_verified)) {
+        process.stderr.write(
+          `[xrouter] zdr_only: family '${family.id}' has no zero-data-retention circuits — its requests will fail.\n`,
+        );
+      }
+    }
+  }
+  const runLookup = buildRunCircuitLookup(ctx.catalog);
+
+  // The wire is never touched: the proxy routes, bills, and records.
+  // Context management belongs to the agent harness.
+
+  // Run-record fetches still in flight at exit — the exit summary drains
+  // them (bounded) so the last runs land in the ledger before it's read.
+  const pendingRunFetches = new Set<Promise<unknown>>();
+
+  const proxy = await startProxy({
+    apiBase: ctx.apiBase,
+    getAccessToken: ctx.getAccessToken,
+    refreshToken,
+    router,
+    catalog: ctx.catalog,
+    onLog:
+      opts.verbose || opts.debug
+        ? (method, pathName, status) => {
+            process.stderr.write(`[xrouter] ${method} ${pathName} → ${status}\n`);
+          }
+        : undefined,
+    onDebug: opts.debug ? (entry) => writeDebug(entry) : undefined,
+    onSessionEvent: (type, data) => sessionLog.log(type, data),
+    onRunComplete: opts.print
+      ? undefined
+      : (runUid: string, servedIndex: number) => {
+          const fetch = (async () => {
+            try {
+              const creds = loadCredentials();
+              if (!creds) return;
+              const callerUsername = await resolveCallerUsername(creds);
+              const record = await fetchRunFromApi(
+                runUid,
+                creds,
+                runLookup,
+                callerUsername,
+              );
+              if (record) {
+                appendRunRecord(record, {
+                  family_id: resolveFamily(record.circuit_uid),
+                  served_index: servedIndex,
+                });
+              }
+            } catch {
+              // Silent — don't crash the proxy on history save failures.
+            }
+          })();
+          pendingRunFetches.add(fetch);
+          void fetch.finally(() => pendingRunFetches.delete(fetch));
+        },
+  });
+
+  if (opts.verbose || opts.debug) {
+    process.stderr.write(
+      `[xrouter] proxy listening on http://localhost:${proxy.port} → ${ctx.apiBase}\n`,
+    );
+  }
+
+  const runtime: AgentSessionRuntime = {
+    name: target.name,
+    proxyPort: proxy.port,
+    apiBase: ctx.apiBase,
+    defaultModel: resolveDefaultModel(ctx.config, ctx.catalog),
+    debug: writeDebug,
+  };
+
+  // --print: show what would be injected, never spawn.
+  if (opts.print) {
+    if (target.printRuntime) {
+      target.printRuntime(runtime);
+    } else {
+      console.log(`Proxy: http://localhost:${runtime.proxyPort} → ${ctx.apiBase}`);
+      console.log(`Default model: ${runtime.defaultModel}`);
+    }
+    proxy.close();
+    return { exitCode: null, proxyPort: proxy.port };
+  }
+
+  const spec = target.prepare(resolved, runtime, opts);
+
+  if (opts.debug) {
+    writeDebug(`=== xrouter startup ${new Date().toISOString()} ===`);
+    writeDebug(`xrouter version: ${XR_BUILD}`);
+    writeDebug(`xrouter PID: ${process.pid}`);
+    writeDebug(`${target.name} command: ${spec.command} ${spec.args.join(" ")}`);
+    for (const [key, value] of Object.entries(spec.env ?? {})) {
+      const masked = /KEY|TOKEN/i.test(key) ? `${value.slice(0, 5)}...` : value;
+      writeDebug(`${target.name} env: ${key}=${masked}`);
+    }
+    writeDebug("");
+  }
+
+  if (opts.debug || opts.verbose) {
+    console.error(
+      `[xrouter] spawning ${target.name}: ${spec.command} ${spec.args.join(" ")}`,
+    );
+    console.error(`[xrouter] xrouter PID: ${process.pid}`);
+  }
+  const child = spawn(spec.command, spec.args, {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      ...spec.env,
+    },
+  });
+
+  if (opts.debug || opts.verbose) {
+    child.on("spawn", () => {
+      console.error(`[xrouter] ${target.name} PID: ${child.pid}`);
+    });
+  }
+
+  const forwardSignal = (sig: NodeJS.Signals) => {
+    if (!child.killed) child.kill(sig);
+  };
+  process.on("SIGINT", () => forwardSignal("SIGINT"));
+  process.on("SIGTERM", () => forwardSignal("SIGTERM"));
+
+  const exitCode: number = await new Promise((resolve) => {
+    child.on("exit", (code) => {
+      resolve(code ?? 0);
+    });
+    child.on("error", (err) => {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        target.printInstallHint();
+      } else {
+        console.error(`${target.name} failed to start: ${err.message}`);
+      }
+      resolve(1);
+    });
+  });
+
+  target.cleanup?.();
+
+  sessionLog.log("exit", { exit_code: exitCode });
+
+  proxy.close();
+
+  // Session summary (never in --print mode, where history recording is
+  // off): drain the last in-flight run fetches, read the ledger delta,
+  // print one line per serving circuit. Best-effort — a summary failure
+  // must never change the exit code.
+  try {
+    await Promise.race([
+      Promise.allSettled([...pendingRunFetches]),
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
+    const summary = deriveSessionSummary(
+      readEvents(),
+      sessionStartMark,
+      proxy.routedRequests(),
+      ctx.catalog,
+    );
+    process.stderr.write(renderSessionSummary(summary) + "\n");
+  } catch {
+    // Ignore — the summary is cosmetic.
+  }
+
+  if (debugFd !== undefined) {
+    try {
+      fs.closeSync(debugFd);
+    } catch {
+      // Ignore.
+    }
+  }
+
+  return { exitCode, proxyPort: proxy.port };
+}
