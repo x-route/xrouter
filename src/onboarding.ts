@@ -1,20 +1,27 @@
 /**
  * First-run onboarding wizard: after `xrouter init` logs the user in, they
- * pick a default model and get the default agent set, saved into the
- * global config.
+ * pick a default agent harness and a default model, saved into the global
+ * config.
  *
- * Order of steps: model first, agent last. The agent step is opencode-only
- * for now — no picker, the default is set directly (with an install hint
- * when opencode isn't detected on the machine).
+ * Order of steps: harness first, model second. The harness menu is
+ * xrouter's equivalent of Abacus's first-run model-provider picker —
+ * except xrouter itself is the model provider, so the first choice it
+ * asks of the user is which harness they drive. The menu lists only
+ * supported harnesses actually installed on this machine (a PATH
+ * scan); re-running `xrouter init --force` re-scans and re-picks after
+ * a new one is installed.
  *
- * The model step needs a TTY; in non-interactive shells the wizard is
- * skipped entirely and xrouter behaves exactly as before.
+ * The harness step needs neither a login nor a catalog — a pure scan —
+ * so `xrouter init` runs it before the login step. The model step needs
+ * a TTY and login; in non-interactive shells the wizard is skipped
+ * entirely and xrouter behaves exactly as before.
  *
  * @module
  */
 
-import { listAvailableAgents } from "./agents/registry.js";
+import { listAgents, listAvailableAgents } from "./agents/registry.js";
 import {
+  buildAgentCandidates,
   buildModelCandidates,
   fuzzySelect,
   type ModelCandidate,
@@ -27,18 +34,22 @@ import { printStepDone } from "./ui/banner.js";
 import { getValidAccessToken, loadCredentials, getApiBase } from "./auth.js";
 import { readConfig, readState, writeConfig, writeState } from "./project.js";
 
-/** Injectable model picker — tests pass a fake; prod uses fuzzySelect. */
+/** Injectable pickers — tests pass fakes; prod uses fuzzySelect. */
 export interface OnboardingPickers {
   pickModel?(
+    candidates: ModelCandidate[],
+    initialQuery?: string,
+  ): Promise<ModelCandidate | null>;
+  pickAgent?(
     candidates: ModelCandidate[],
     initialQuery?: string,
   ): Promise<ModelCandidate | null>;
 }
 
 export interface OnboardingOptions {
-  /** Force the wizard to run even if defaults are already set. */
+  /** Force the wizard's steps to run even if defaults are already set. */
   force?: boolean;
-  /** Fake model picker for tests. */
+  /** Fake pickers for tests. */
   pickers?: OnboardingPickers;
   /** Catalog loader override for tests (skips token + API access). */
   loadCatalog?: () => Promise<Catalog | null>;
@@ -54,6 +65,93 @@ export interface OnboardingOptions {
 function isWizardInteractive(): boolean {
   return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
+
+// ---------------------------------------------------------------------------
+// Harness step
+// ---------------------------------------------------------------------------
+
+/**
+ * Resolve the harness to default to from the installed list. Exactly one
+ * option is taken directly (no pointless prompt); two or more open the
+ * picker. Returns the agent name, or null when the user cancels.
+ */
+async function pickHarness(
+  pickers: OnboardingPickers,
+  available: Array<{ name: string; description: string }>,
+): Promise<string | null> {
+  if (available.length === 1) return available[0].name;
+  const pick = pickers.pickAgent ?? defaultPickAgent;
+  const picked = await pick(buildAgentCandidates(available, "opencode"));
+  // buildAgentCandidates carries the agent name in circuitUid.
+  return picked?.circuitUid ?? null;
+}
+
+async function defaultPickAgent(
+  candidates: ModelCandidate[],
+  initialQuery?: string,
+): Promise<ModelCandidate | null> {
+  return fuzzySelect(candidates, {
+    title: "Pick your default agent harness",
+    initialQuery,
+  });
+}
+
+/**
+ * The harness step of the wizard — the first interaction of a first run.
+ * Scans the machine and offers only supported harnesses that are
+ * actually installed. Nothing is set when none are installed (the user
+ * gets an install hint instead) or when the pick is cancelled.
+ */
+export async function runHarnessStep(
+  opts: OnboardingOptions = {},
+): Promise<void> {
+  if (!isWizardInteractive()) return;
+  const config = readConfig();
+  const state = readState();
+
+  if (!opts.force && state.onboarded_agent) {
+    printStepDone(
+      "Pick your default agent harness",
+      `already set: ${config.default_agent ?? "(none)"}`,
+    );
+    return;
+  }
+
+  const available =
+    opts.availableAgents ??
+    listAvailableAgents().map((a) => ({
+      name: a.name,
+      description: a.description,
+    }));
+  if (available.length === 0) {
+    log.warn(
+      "No supported agent harness is installed on this machine.\n" +
+        "Install one of:\n" +
+        listAgents()
+          .map((a) => `  ${a.name} (${a.binary}) — ${a.description}`)
+          .join("\n"),
+    );
+    return;
+  }
+
+  const agent = await pickHarness(opts.pickers ?? {}, available);
+  if (!agent) return;
+
+  config.default_agent = agent;
+  state.onboarded_agent = true;
+  writeConfig(config);
+  writeState(state);
+  printStepDone(
+    `Pick your default agent harness — ${agent}`,
+    available.length === 1 && agent === available[0].name
+      ? "only installed harness"
+      : undefined,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Model step
+// ---------------------------------------------------------------------------
 
 /**
  * The default-model step of the wizard. Returns the picked candidate
@@ -98,27 +196,6 @@ async function loadWizardCatalog(): Promise<Catalog | null> {
   );
 }
 
-/**
- * The agent step of the wizard. Only opencode is supported for now, so
- * there is no picker: the default is set directly. Warns (but still sets
- * it) when opencode isn't detected on this machine.
- */
-function agentStep(
-  availableOverride?: Array<{ name: string; description: string }>,
-): string {
-  const available =
-    availableOverride ??
-    listAvailableAgents().map((a) => ({ name: a.name, description: a.description }));
-  const installed = available.some((a) => a.name === "opencode");
-  if (!installed) {
-    log.warn(
-      "opencode isn't detected on this machine.\n" +
-        "Install it from https://opencode.ai — xrouter will launch it as your default agent.",
-    );
-  }
-  return "opencode";
-}
-
 /** Describe a picked candidate for the step line (no UID noise). */
 function describePick(candidate: ModelCandidate): string {
   return candidate.kind === "auto-route"
@@ -127,54 +204,55 @@ function describePick(candidate: ModelCandidate): string {
 }
 
 /**
- * Run the onboarding wizard: default model first, then the default agent.
- * Steps whose state flags are already set are skipped unless `force` is
- * true. Saves picks into the global `config.json` and prints what was
- * chosen.
+ * The default-model step of the wizard: fuzzy-pick the model to pin as
+ * `default_circuit`. Cancelled or unavailable catalogs leave the
+ * config untouched.
  */
-export async function runOnboarding(
+export async function runModelStep(
   opts: OnboardingOptions = {},
 ): Promise<void> {
   if (!isWizardInteractive()) return;
-  const pickers = opts.pickers ?? {};
-
   const config = readConfig();
   const state = readState();
 
-  // --- model step ---
-  if (opts.force || !state.onboarded_model) {
-    const picked = await modelStep(pickers, opts.loadCatalog);
-    if (picked) {
-      if (picked.kind === "auto-route") {
-        // Pin the family id: the router picks among that family's
-        // circuits (auto-route with failover).
-        config.default_circuit = picked.familyId;
-      } else if (picked.circuitUid) {
-        config.default_circuit = picked.circuitUid;
-      }
-      state.onboarded_model = true;
-      printStepDone(`Pick a default model — ${describePick(picked)}`);
-    }
-  } else {
+  if (!opts.force && state.onboarded_model) {
     printStepDone(
       "Pick a default model",
       `already set: ${config.default_circuit ?? "Auto Route"}`,
     );
+    return;
   }
 
-  // --- agent step (final) ---
-  if (opts.force || !state.onboarded_agent) {
-    const agent = agentStep(opts.availableAgents);
-    config.default_agent = agent;
-    state.onboarded_agent = true;
-    printStepDone(`Set the default agent — ${agent}`);
-  } else {
-    printStepDone(
-      "Set the default agent",
-      `already set: ${config.default_agent ?? "opencode"}`,
-    );
-  }
+  const picked = await modelStep(opts.pickers ?? {}, opts.loadCatalog);
+  if (!picked) return;
 
+  if (picked.kind === "auto-route") {
+    // Pin the family id: the router picks among that family's
+    // circuits (auto-route with failover).
+    config.default_circuit = picked.familyId;
+  } else if (picked.circuitUid) {
+    config.default_circuit = picked.circuitUid;
+  }
+  state.onboarded_model = true;
   writeConfig(config);
   writeState(state);
+  printStepDone(`Pick a default model — ${describePick(picked)}`);
+}
+
+// ---------------------------------------------------------------------------
+// The wizard
+// ---------------------------------------------------------------------------
+
+/**
+ * Run both onboarding steps in order — harness first, then model. A step
+ * whose state flag is already set is skipped unless `force` is true.
+ * (`xrouter init` runs the harness step even earlier — before login —
+ * via {@link runHarnessStep}; this composite backs `xrouter auth
+ * login`.)
+ */
+export async function runOnboarding(
+  opts: OnboardingOptions = {},
+): Promise<void> {
+  await runHarnessStep(opts);
+  await runModelStep(opts);
 }

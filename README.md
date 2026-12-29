@@ -67,24 +67,25 @@ Under the hood, it:
 
 ## First-run setup
 
-`xrouter init` runs the setup wizard:
+`xrouter init` runs the setup wizard. The first menu is the **agent harness** — where other tools ask which model provider you want, xrouter is the provider, so it asks which harness you drive instead. The menu lists supported harnesses actually installed on your machine (a PATH scan; install a new harness and re-run `xrouter init --force` to rescan):
 
-1. **Log in** to your ModelWorks account (inline OAuth, skipped when already logged in)
-2. **Default model** — a fuzzy-searchable picker over the live catalog: type to filter by family, vendor, or circuit name, then pick a specific circuit or the recommended **Auto Route** router
-3. **Default agent** — set to `opencode` (the only supported agent for now)
+1. **Pick your default agent harness** — `opencode`, `opencode-desktop`, or `abacus`, whichever are installed
+2. **Log in** to your ModelWorks account (inline OAuth, skipped when already logged in)
+3. **Wallet check** — routing fails on an empty wallet
+4. **Default model** — a fuzzy-searchable picker over the live catalog: type to filter by family, vendor, or circuit name, then pick a specific circuit or the recommended **Auto Route** router
 
 Each step is asked only once (tracked internally, so re-running `xrouter init` is always safe; `xrouter init --force` resets and re-asks). To change a default directly:
 
 ```bash
-xrouter agent set [name]                   # defaults to opencode
+xrouter agent set [name]                   # no name → interactive pick of the installed harnesses
 xrouter models set gpt                      # exact UID, unique fuzzy match, or interactive pick
 ```
 
 ## Commands
 
 ```
-xrouter                                    Launch the default agent (opencode)
-xrouter init [--force]                     Run the setup wizard (login + wallet check + defaults); --force resets
+xrouter                                    Launch the default agent (your default harness)
+xrouter init [--force]                     Run the setup wizard (harness menu + login + wallet check + model); --force resets
 
 xrouter models list [--long] [--refresh]   Models, pricing, latency, speed
 xrouter models search <query> [--refresh]  Search the model catalog
@@ -98,6 +99,8 @@ xrouter agent opencode [args]              Start proxy + launch OpenCode
 xrouter agent opencode --print             Show injected config, don't launch
 xrouter agent opencode-desktop             Launch OpenCode Desktop with models
 xrouter agent opencode-desktop --print     Show injected config, don't launch
+xrouter agent abacus [args]                Start proxy + launch Abacus (chat-completions wire)
+xrouter agent abacus --print               Show injected launch env, don't launch
 xrouter agent history [run-uid]            Show run history
 xrouter agent history --user <name>        Filter by caller username
 xrouter agent history --circuit <uid>      Filter by circuit UID
@@ -287,6 +290,7 @@ xrouter supports multiple agents via a plugin system. Currently built-in:
 
 - **opencode** — [OpenCode](https://opencode.ai) CLI (V2 with MCP 2.0 support)
 - **opencode-desktop** — [OpenCode Desktop](https://opencode.ai/desktop) (macOS, Windows, Linux)
+- **abacus** — [Abacus](https://abacus.empero.org), Empero's terminal coding agent. xrouter drives it entirely through environment variables (`ABACUS_BASE_URL` → the local proxy, `ABACUS_MODEL` → your default circuit, `--protocol chat-completions`), so nothing is written to abacus's own config. Install from [github.com/empero-org/abacus/releases](https://github.com/empero-org/abacus/releases/latest). The proxy also serves OpenAI-conventional paths for it (`POST /chat/completions`, `GET /models`).
 
 `xrouter agent opencode-desktop` looks for `~/Applications/OpenCode.app` or `/Applications/OpenCode.app` on macOS, the standard per-user/system install locations on Windows, and `~/Applications/OpenCode.AppImage` or `opencode-desktop` on Linux. It configures the desktop background service with the generated config and restores the previous service environment when the app exits.
 

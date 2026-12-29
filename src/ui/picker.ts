@@ -220,6 +220,41 @@ export function resolveModelQuery(
 }
 
 // ---------------------------------------------------------------------------
+// Agent (harness) candidates
+// ---------------------------------------------------------------------------
+
+/** An agent-shaped object that can be offered as a picker row. */
+export interface AgentCandidateSource {
+  name: string;
+  description: string;
+}
+
+/**
+ * Shape agent harnesses as picker rows (fuzzySelect is candidate-shaped —
+ * the same convention wallet uses for credit packs). `circuitUid` carries
+ * the agent name so the caller reads the pick back off the returned row;
+ * `recommended` marks the row named by `recommendedName` (unset when the
+ * recommended harness isn't in the list).
+ */
+export function buildAgentCandidates<T extends AgentCandidateSource>(
+  agents: T[],
+  recommendedName?: string,
+): Array<T & ModelCandidate> {
+  return agents.map((agent) => ({
+    ...agent,
+    kind: "circuit" as const,
+    familyId: "harnesses",
+    familyName: "Agent harnesses",
+    vendor: "",
+    label: agent.name,
+    detail: agent.description,
+    description: agent.description,
+    circuitUid: agent.name,
+    recommended: agent.name === recommendedName,
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // Interactive fuzzy select (raw-mode keypress UI)
 // ---------------------------------------------------------------------------
 

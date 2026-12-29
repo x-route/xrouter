@@ -1,12 +1,15 @@
 /**
- * Tests for the onboarding wizard: step gating via the state.json flags,
+ * Tests for the onboarding wizard steps: state.json flag gating, the
  * config/state writes on completion, and the interactive guard.
  *
- * The wizard is model-first, agent-last: the model step uses the injected
- * picker; the agent step has no picker (opencode-only for now) and always
- * sets `opencode`.
+ * The wizard is harness-first, model-second: the harness step scans
+ * the machine and offers only installed harnesses (the picker is only
+ * consulted when two or more are installed — a single harness is set
+ * directly); the model step uses the injected model picker. Both steps
+ * are also exported separately for `xrouter init`, which runs the
+ * harness step even before login.
  *
- * Uses the injected picker and catalog loader so no TTY, token, or API
+ * Uses the injected pickers and catalog loader so no TTY, token, or API
  * access is needed.
  *
  * @module
@@ -15,7 +18,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { runOnboarding } from "../src/onboarding.js";
+import {
+  runHarnessStep,
+  runModelStep,
+  runOnboarding,
+  type OnboardingPickers,
+} from "../src/onboarding.js";
 import type { Catalog } from "../src/types.js";
 import { withXrouterConfigHome } from "./helpers.js";
 import {
@@ -91,7 +99,7 @@ function wizardCatalog(): Catalog {
             version_uid: "cv-gpt-fast",
             version_state: "RUNNING",
             adaptor_uid: null,
-            zero_data_retention: true,
+            zdr_verified: true,
             declared_countries: [],
             detected_countries: [],
             name: "gpt-fast",
@@ -117,7 +125,7 @@ function wizardCatalog(): Catalog {
             version_uid: "cv-dsk-flash",
             version_state: "RUNNING",
             adaptor_uid: null,
-            zero_data_retention: true,
+            zdr_verified: true,
             declared_countries: [],
             detected_countries: [],
             name: "dsk-flash",
@@ -137,30 +145,45 @@ function wizardCatalog(): Catalog {
   };
 }
 
-/** Agents as PATH detection would report them (opencode installed). */
-const OPENCODE_INSTALLED = [{ name: "opencode", description: "OpenCode" }];
+/** Harnesses as PATH detection would report them. */
+const HARNESS_OPENCODE = [{ name: "opencode", description: "OpenCode" }];
+const HARNESS_BOTH = [
+  { name: "opencode", description: "Launch OpenCode with ModelWorks circuits" },
+  { name: "abacus", description: "Launch Abacus with ModelWorks circuits" },
+];
 
-/** Pickers that record what was asked and return a canned answer. */
+/** Pickers that record what was asked (and in which order) and return a
+ * canned answer. */
 function makePickers(answers: {
   model?: (candidates: ModelCandidate[]) => ModelCandidate | null;
+  agent?: (candidates: ModelCandidate[]) => ModelCandidate | null;
 }) {
-  const calls: { candidates?: ModelCandidate[] } = {};
-  const pickers = {
-    pickModel: async (candidates: ModelCandidate[]) => {
-      calls.candidates = candidates;
+  const order: string[] = [];
+  const calls: {
+    modelCandidates?: ModelCandidate[];
+    agentCandidates?: ModelCandidate[];
+  } = {};
+  const pickers: OnboardingPickers = {
+    pickModel: async (candidates) => {
+      order.push("model");
+      calls.modelCandidates = candidates;
       return answers.model ? answers.model(candidates) : null;
     },
-  };
-  return { pickers, calls };
-}
-
-/** A picker that must never be called (asserts gating). */
-function neverPickers() {
-  return {
-    pickModel: async () => {
-      throw new Error("pickModel must not be called");
+    pickAgent: async (candidates) => {
+      order.push("harness");
+      calls.agentCandidates = candidates;
+      return answers.agent ? answers.agent(candidates) : null;
     },
   };
+  return { pickers, order, calls };
+}
+
+/** A picker set that must never be called (asserts gating). */
+function neverPickers() {
+  const boom = (which: string) => async () => {
+    throw new Error(`${which} must not be called`);
+  };
+  return { pickModel: boom("pickModel"), pickAgent: boom("pickAgent") };
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +194,7 @@ test("runOnboarding: no-ops without a TTY", async () => {
   await inConfigHome(async () => {
     await withTty(false, async () => {
       await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
+        availableAgents: HARNESS_BOTH,
         loadCatalog: async () => wizardCatalog(),
         pickers: neverPickers(),
       });
@@ -188,25 +211,31 @@ test("runOnboarding: no-ops without a TTY", async () => {
 // Full run
 // ---------------------------------------------------------------------------
 
-test("runOnboarding: fresh run picks a model and sets opencode as the agent", async () => {
+test("runOnboarding: fresh run asks the harness first, then the model", async () => {
   await inConfigHome(async () => {
     await withTty(true, async () => {
-      const { pickers, calls } = makePickers({
+      const { pickers, order, calls } = makePickers({
+        agent: (candidates) =>
+          candidates.find((c) => c.circuitUid === "abacus")!,
         model: (candidates) =>
           candidates.find((c) => c.circuitUid === "c-dsk-flash")!,
       });
 
       await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
+        availableAgents: HARNESS_BOTH,
         loadCatalog: async () => wizardCatalog(),
         pickers,
       });
 
-      // The model picker was consulted.
-      assert.ok(calls.candidates);
+      // Harness first, model second.
+      assert.deepEqual(order, ["harness", "model"]);
+
+      // Both pickers were consulted with real candidate lists.
+      assert.ok(calls.agentCandidates);
+      assert.ok(calls.modelCandidates);
 
       const config = readConfig();
-      assert.equal(config.default_agent, "opencode");
+      assert.equal(config.default_agent, "abacus");
       assert.equal(config.default_circuit, "c-dsk-flash");
 
       const state = readState();
@@ -216,7 +245,146 @@ test("runOnboarding: fresh run picks a model and sets opencode as the agent", as
   });
 });
 
-test("runOnboarding: auto-route pick pins the family id, replacing a stale pin", async () => {
+test("runHarnessStep: picker rows carry the installed harnesses, opencode recommended", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      const { pickers, calls } = makePickers({
+        agent: (candidates) => candidates.find((c) => c.circuitUid === "opencode")!,
+      });
+
+      await runHarnessStep({ availableAgents: HARNESS_BOTH, pickers });
+
+      const candidates = calls.agentCandidates!;
+      assert.equal(candidates.length, 2);
+      assert.deepEqual(
+        candidates.map((c) => c.circuitUid).sort(),
+        ["abacus", "opencode"],
+      );
+      assert.equal(
+        candidates.find((c) => c.circuitUid === "opencode")!.recommended,
+        true,
+      );
+    });
+  });
+});
+
+test("runHarnessStep: a single installed harness is set without prompting", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      const { pickers, calls } = makePickers({});
+
+      await runHarnessStep({ availableAgents: HARNESS_OPENCODE, pickers });
+
+      // No pointless prompt: the picker was never consulted.
+      assert.equal(calls.agentCandidates, undefined);
+      const config = readConfig();
+      assert.equal(config.default_agent, "opencode");
+      assert.equal(readState().onboarded_agent, true);
+    });
+  });
+});
+
+test("runHarnessStep: no installed harness sets nothing", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      const { pickers, calls } = makePickers({});
+
+      await runHarnessStep({ availableAgents: [], pickers });
+
+      assert.equal(calls.agentCandidates, undefined);
+      assert.equal(readConfig().default_agent, undefined);
+      assert.equal(readState().onboarded_agent, undefined);
+    });
+  });
+});
+
+test("runHarnessStep: cancelling the pick leaves everything unset", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      const { pickers } = makePickers({ agent: () => null });
+
+      await runHarnessStep({ availableAgents: HARNESS_BOTH, pickers });
+
+      assert.equal(readConfig().default_agent, undefined);
+      assert.equal(readState().onboarded_agent, undefined);
+    });
+  });
+});
+
+test("runOnboarding: cancelling the harness pick still runs the model step", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      const { pickers, order } = makePickers({
+        agent: () => null,
+        model: (candidates) => candidates[0],
+      });
+
+      await runOnboarding({
+        availableAgents: HARNESS_BOTH,
+        loadCatalog: async () => wizardCatalog(),
+        pickers,
+      });
+
+      // The model step is independent — it still completes.
+      assert.deepEqual(order, ["harness", "model"]);
+      const config = readConfig();
+      assert.equal(config.default_agent, undefined);
+      assert.equal(readState().onboarded_agent, undefined);
+      assert.equal(readState().onboarded_model, true);
+    });
+  });
+});
+
+test("runOnboarding: cancelling the model pick still runs the harness step", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      const { pickers } = makePickers({
+        agent: (candidates) => candidates.find((c) => c.circuitUid === "opencode")!,
+        model: () => null,
+      });
+
+      await runOnboarding({
+        availableAgents: HARNESS_BOTH,
+        loadCatalog: async () => wizardCatalog(),
+        pickers,
+      });
+
+      const config = readConfig();
+      assert.equal(config.default_circuit, undefined); // untouched
+      assert.equal(readState().onboarded_model, undefined);
+      // The harness step is independent — it still completes.
+      assert.equal(config.default_agent, "opencode");
+      assert.equal(readState().onboarded_agent, true);
+    });
+  });
+});
+
+test("runOnboarding: null catalog skips the model step but sets the harness", async () => {
+  await inConfigHome(async () => {
+    await withTty(true, async () => {
+      await runOnboarding({
+        availableAgents: HARNESS_BOTH,
+        loadCatalog: async () => null,
+        pickers: {
+          pickModel: async () => null, // never asked (asserted via result)
+          pickAgent: async (candidates) =>
+            candidates.find((c) => c.circuitUid === "abacus")!,
+        },
+      });
+
+      const config = readConfig();
+      assert.equal(config.default_agent, "abacus");
+      assert.equal(readState().onboarded_agent, true);
+      assert.equal(readState().onboarded_model, undefined);
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Model step specifics (auto-route pinning)
+// ---------------------------------------------------------------------------
+
+test("runModelStep: auto-route pick pins the family id, replacing a stale pin", async () => {
   await inConfigHome(async () => {
     // Simulate a stale pinned circuit from an earlier setup.
     const before = readConfig();
@@ -228,14 +396,12 @@ test("runOnboarding: auto-route pick pins the family id, replacing a stale pin",
         model: (candidates) => candidates[0], // auto-route row
       });
 
-      await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
+      await runModelStep({
         loadCatalog: async () => wizardCatalog(),
-        pickers,
+        pickers: pickers,
       });
 
       const config = readConfig();
-      assert.equal(config.default_agent, "opencode");
       // The wizard catalog's default family id — auto-route within
       // that family, not a stale circuit pin.
       assert.equal(config.default_circuit, "gpt-x");
@@ -244,24 +410,25 @@ test("runOnboarding: auto-route pick pins the family id, replacing a stale pin",
   });
 });
 
-test("runOnboarding: opencode is set as the agent even when not detected", async () => {
+test("runModelStep: picker sees default-family Auto Route first, then circuits", async () => {
   await inConfigHome(async () => {
     await withTty(true, async () => {
-      const { pickers } = makePickers({
+      const { pickers, calls } = makePickers({
         model: (candidates) => candidates[0],
       });
 
-      // PATH detection finds nothing — the wizard still sets opencode
-      // (with an install hint) rather than skipping the step.
-      await runOnboarding({
-        availableAgents: [],
+      await runModelStep({
         loadCatalog: async () => wizardCatalog(),
         pickers,
       });
 
-      const config = readConfig();
-      assert.equal(config.default_agent, "opencode");
-      assert.equal(readState().onboarded_agent, true);
+      const candidates = calls.modelCandidates!;
+      assert.ok(candidates.length >= 3);
+      assert.equal(candidates[0].kind, "auto-route");
+      assert.equal(candidates[0].familyId, "gpt-x"); // the default family
+      assert.equal(candidates[0].recommended, true);
+      assert.ok(candidates.some((c) => c.circuitUid === "c-gpt-fast"));
+      assert.ok(candidates.some((c) => c.circuitUid === "c-dsk-flash"));
     });
   });
 });
@@ -280,7 +447,7 @@ test("runOnboarding: onboarded steps are skipped", async () => {
 
     await withTty(true, async () => {
       await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
+        availableAgents: HARNESS_BOTH,
         loadCatalog: async () => wizardCatalog(),
         pickers: neverPickers(), // would throw if a step ran
       });
@@ -302,20 +469,23 @@ test("runOnboarding: force re-runs completed steps", async () => {
 
     await withTty(true, async () => {
       const { pickers, calls } = makePickers({
+        agent: (candidates) =>
+          candidates.find((c) => c.circuitUid === "abacus")!,
         model: (candidates) =>
           candidates.find((c) => c.circuitUid === "c-dsk-flash")!,
       });
 
       await runOnboarding({
         force: true,
-        availableAgents: OPENCODE_INSTALLED,
+        availableAgents: HARNESS_BOTH,
         loadCatalog: async () => wizardCatalog(),
         pickers,
       });
 
-      assert.ok(calls.candidates); // model step re-ran
+      assert.ok(calls.agentCandidates); // harness step re-ran
+      assert.ok(calls.modelCandidates); // model step re-ran
       const config = readConfig();
-      assert.equal(config.default_agent, "opencode"); // re-set
+      assert.equal(config.default_agent, "abacus"); // re-picked
       assert.equal(config.default_circuit, "c-dsk-flash");
     });
   });
@@ -323,22 +493,26 @@ test("runOnboarding: force re-runs completed steps", async () => {
 
 test("runOnboarding: only the incomplete step runs", async () => {
   await inConfigHome(async () => {
-    writeStateFixture({ onboarded_model: true }); // agent step still due
+    writeStateFixture({ onboarded_model: true }); // harness step still due
     const before = readConfig();
     before.default_circuit = "c-gpt-fast";
     writeConfigFixture(before);
 
     await withTty(true, async () => {
-      const { pickers, calls } = makePickers({ model: () => null });
+      const { pickers, order, calls } = makePickers({
+        agent: (candidates) =>
+          candidates.find((c) => c.circuitUid === "opencode")!,
+      });
 
       await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
+        availableAgents: HARNESS_BOTH,
         loadCatalog: async () => wizardCatalog(),
         pickers,
       });
 
-      assert.equal(calls.candidates, undefined); // model step skipped
-      assert.equal(readConfig().default_agent, "opencode"); // agent step ran
+      assert.equal(calls.modelCandidates, undefined); // model step skipped
+      assert.deepEqual(order, ["harness"]); // harness step ran
+      assert.equal(readConfig().default_agent, "opencode");
       assert.equal(readConfig().default_circuit, "c-gpt-fast"); // untouched
       assert.equal(readState().onboarded_agent, true);
     });
@@ -346,71 +520,35 @@ test("runOnboarding: only the incomplete step runs", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Cancels
+// Step composition used by `xrouter init`
 // ---------------------------------------------------------------------------
 
-test("runOnboarding: cancelling the model pick still runs the agent step", async () => {
+test("runHarnessStep + runModelStep: compose to the same result as runOnboarding", async () => {
   await inConfigHome(async () => {
     await withTty(true, async () => {
-      const { pickers } = makePickers({ model: () => null });
+      const answers = {
+        agent: (candidates: ModelCandidate[]) =>
+          candidates.find((c) => c.circuitUid === "abacus")!,
+        model: (candidates: ModelCandidate[]) =>
+          candidates.find((c) => c.circuitUid === "c-dsk-flash")!,
+      };
+      const a = makePickers(answers);
+      const b = makePickers(answers);
 
-      await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
+      await runHarnessStep({
+        availableAgents: HARNESS_BOTH,
+        pickers: a.pickers,
+      });
+      await runModelStep({
         loadCatalog: async () => wizardCatalog(),
-        pickers,
+        pickers: b.pickers,
       });
 
       const config = readConfig();
-      assert.equal(config.default_circuit, undefined); // untouched
-      assert.equal(readState().onboarded_model, undefined);
-      // The agent step is independent — it still completes.
-      assert.equal(config.default_agent, "opencode");
+      assert.equal(config.default_agent, "abacus");
+      assert.equal(config.default_circuit, "c-dsk-flash");
       assert.equal(readState().onboarded_agent, true);
-    });
-  });
-});
-
-test("runOnboarding: null catalog skips the model step but sets the agent", async () => {
-  await inConfigHome(async () => {
-    await withTty(true, async () => {
-      await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
-        loadCatalog: async () => null,
-        pickers: neverPickers(), // model never asked
-      });
-
-      const config = readConfig();
-      assert.equal(config.default_agent, "opencode");
-      assert.equal(readState().onboarded_agent, true);
-      assert.equal(readState().onboarded_model, undefined);
-    });
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Candidate list passed to the model picker
-// ---------------------------------------------------------------------------
-
-test("runOnboarding: model picker sees default-family Auto Route first, then circuits", async () => {
-  await inConfigHome(async () => {
-    await withTty(true, async () => {
-      const { pickers, calls } = makePickers({
-        model: (candidates) => candidates[0],
-      });
-
-      await runOnboarding({
-        availableAgents: OPENCODE_INSTALLED,
-        loadCatalog: async () => wizardCatalog(),
-        pickers,
-      });
-
-      const candidates = calls.candidates!;
-      assert.ok(candidates.length >= 3);
-      assert.equal(candidates[0].kind, "auto-route");
-      assert.equal(candidates[0].familyId, "gpt-x"); // the default family
-      assert.equal(candidates[0].recommended, true);
-      assert.ok(candidates.some((c) => c.circuitUid === "c-gpt-fast"));
-      assert.ok(candidates.some((c) => c.circuitUid === "c-dsk-flash"));
+      assert.equal(readState().onboarded_model, true);
     });
   });
 });

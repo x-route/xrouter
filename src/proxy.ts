@@ -6,16 +6,35 @@
  * family, which the router resolves to an ordered candidate list) and the
  * request is rewritten to that circuit's adaptor endpoint.
  *
+ * Base-URL conventions: OpenCode posts straight to `/router/query` (its
+ * provider baseURL points there). Harnesses whose engines append
+ * OpenAI-conventional paths to a host-only base URL (abacus) get the same
+ * routing on the `POST /chat/completions` alias, and `GET /models` is
+ * answered locally from the catalog so they can list/detect models.
+ *
  * @module
  */
 
 import http from "node:http";
 
 import type {
+  Catalog,
   ProxyHandle,
   ProxyOptions,
   ProxyRouteTarget,
 } from "./types.js";
+
+/**
+ * POST paths routed exactly like `/router/query` — OpenAI-conventional
+ * chat-completions destinations appended to a host-only base URL.
+ */
+const OPENAI_CHAT_PATHS = new Set([
+  "/chat/completions",
+  "/v1/chat/completions",
+]);
+
+/** `GET /models` (optionally `/v1/`-prefixed, trailing-slash-tolerant). */
+const OPENAI_MODELS_PATH_RE = /^\/(?:v1\/)?models\/?$/;
 
 /** Start a local HTTP reverse proxy on a random port (`127.0.0.1`). */
 export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
@@ -42,7 +61,8 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         const isRouterQuery =
           !!opts.router &&
           req.method === "POST" &&
-          /^\/router\/query(?:\/|$)/.test(pathName);
+          (/^\/router\/query(?:\/|$)/.test(pathName) ||
+            OPENAI_CHAT_PATHS.has(pathName));
         const isAdaptorQuery =
           req.method === "POST" &&
           (isRouterQuery ||
@@ -85,6 +105,19 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           }
         }
 
+        // `GET /models` — answered locally from the catalog, never
+        // forwarded: harnesses with host-only base URLs fetch a model
+        // list on connect (abacus uses it to auto-detect settings).
+        if (
+          req.method === "GET" &&
+          OPENAI_MODELS_PATH_RE.test(pathName) &&
+          opts.catalog
+        ) {
+          debug(`serving local models list (${pathName})`);
+          sendJson(res, 200, openAiModelsList(opts.catalog));
+          return;
+        }
+
         // Resolve the route (if this is a router request).
         let routeTargets: ProxyRouteTarget[] = [];
         let targetUrl: URL;
@@ -123,7 +156,12 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           // Counted once per request, not per failover attempt.
           routedRequests++;
           routeTargets = plan.targets;
-          targetUrl = buildRouteUrl(opts.apiBase, routeTargets[0], incomingUrl);
+          targetUrl = buildRouteUrl(
+            opts.apiBase,
+            routeTargets[0],
+            routerTail(incomingUrl),
+            incomingUrl.search,
+          );
           debug(
             `route ${model} → ${routeTargets
               .map(
@@ -145,6 +183,13 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         for (const [key, value] of Object.entries(req.headers)) {
           const lower = key.toLowerCase();
           if (lower === "authorization" || lower === "host") continue;
+          // Adaptor queries must not forward `accept` (an upstream adaptor
+          // bug re-wraps the already-SSE stream when it sees
+          // `accept: text/event-stream`, doubling every `data:` prefix —
+          // hit by clients like abacus that send accept; the body's
+          // `stream` field is what selects the response format).
+          // Why: code_comments/sdk-xrouter/proxy-adaptor-accept-strip.md
+          if (lower === "accept" && isAdaptorQuery) continue;
           headers[key] = Array.isArray(value) ? value.join(", ") : value ?? "";
         }
         headers.authorization = `Bearer ${opts.getAccessToken()}`;
@@ -187,7 +232,12 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         for (let i = 0; i < attempts.length; i++) {
           const target = attempts[i];
           if (target) {
-            targetUrl = buildRouteUrl(opts.apiBase, target, incomingUrl);
+            targetUrl = buildRouteUrl(
+              opts.apiBase,
+              target,
+              routerTail(incomingUrl),
+              incomingUrl.search,
+            );
           }
           const isLast = i === attempts.length - 1;
 
@@ -470,18 +520,50 @@ function extractModel(body: Buffer | null): string | null {
   }
 }
 
+/**
+ * Tail preserved after the routable prefix: `/router/query/<tail>` keeps
+ * its tail (the adaptor endpoint accepts it); OpenAI-conventional alias
+ * paths route to the bare adaptor query with no tail.
+ */
+function routerTail(incoming: URL): string {
+  return incoming.pathname.startsWith("/router/query")
+    ? incoming.pathname.replace(/^\/router\/query/, "")
+    : "";
+}
+
 function buildRouteUrl(
   apiBase: string,
   target: ProxyRouteTarget,
-  incoming: URL,
+  tail: string,
+  search: string,
 ): URL {
-  const tail = incoming.pathname.replace(/^\/router\/query/, "");
   const url = new URL(
     `/api/circuit-adaptors/${target.adaptor_uid}/query${tail}`,
     apiBase,
   );
-  url.search = incoming.search;
+  url.search = search;
   return url;
+}
+
+/** OpenAI `GET /models` payload built from the catalog. */
+function openAiModelsList(catalog: Catalog): {
+  object: "list";
+  data: Array<{ id: string; object: "model"; owned_by: string }>;
+} {
+  const data: Array<{ id: string; object: "model"; owned_by: string }> = [];
+  for (const family of catalog.families) {
+    data.push({ id: family.id, object: "model", owned_by: "modelworks" });
+    for (const circuit of family.circuits) {
+      if (circuit.available && circuit.enabled && circuit.adaptor_uid) {
+        data.push({
+          id: circuit.model_id,
+          object: "model",
+          owned_by: "modelworks",
+        });
+      }
+    }
+  }
+  return { object: "list", data };
 }
 
 /** Detect the circuit platform's error payloads inside an SSE stream. */

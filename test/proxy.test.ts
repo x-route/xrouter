@@ -10,6 +10,7 @@ import http from "node:http";
 import { test } from "node:test";
 
 import { startProxy } from "../src/proxy.js";
+import type { Catalog } from "../src/types.js";
 
 /** Start a mock upstream server that records requests. */
 function startUpstream(
@@ -1175,6 +1176,309 @@ test("proxy: session events narrate route, served, and misses", async () => {
       assert.equal(typeof served?.data.duration_ms, "number");
       const route = events.find((e) => e.type === "route");
       assert.deepEqual(route?.data.targets, ["family/a/bad", "family/a/good"]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// OpenAI-conventional alias paths (host-only base URLs, e.g. abacus)
+// ---------------------------------------------------------------------------
+
+/** Minimal catalog for the local /models list. */
+function aliasCatalog(): Catalog {
+  return {
+    version: 1,
+    manifest_hash: "hash",
+    api_base: "https://api.test",
+    generated_at: "2026-01-01T00:00:00Z",
+    expires_at: "2026-01-01T00:15:00Z",
+    families: [
+      {
+        id: "glm-5.3",
+        name: "GLM 5.3",
+        vendor: "z-ai",
+        default: true,
+        circuits: [
+          {
+            circuit_uid: "c-glm",
+            version_uid: "cv-glm",
+            version_state: "RUNNING",
+            adaptor_uid: "ca-glm",
+            zdr_verified: true,
+            declared_countries: [],
+            detected_countries: [],
+            name: "glm",
+            owner_username: "alice",
+            description: "",
+            family_id: "glm-5.3",
+            model_id: "glm-5.3/alice/glm",
+            weight: 1,
+            enabled: true,
+            pricing: null,
+            stats: null,
+            available: true,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+test("proxy: OpenAI alias POST /chat/completions routes like /router/query", async () => {
+  const seen: string[] = [];
+  let receivedModel = "";
+  let receivedMaxTokens: unknown = "present";
+  const upstream = await startUpstream((req, res) => {
+    seen.push(req.url ?? "");
+    let data = "";
+    req.on("data", (chunk) => (data += chunk));
+    req.on("end", () => {
+      const parsed = JSON.parse(data);
+      receivedModel = parsed.model;
+      receivedMaxTokens = "max_tokens" in parsed ? parsed.max_tokens : "stripped";
+      res.setHeader("content-type", "text/event-stream");
+      res.end("data: ok\n\n");
+    });
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "glm-5.3",
+          targets: [
+            {
+              circuit_uid: "c-glm",
+              version_uid: "cv-glm",
+              adaptor_uid: "ca-glm",
+              model_id: "glm-5.3/alice/glm",
+            },
+          ],
+        }),
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            model: "glm-5.3",
+            messages: [{ role: "user", content: "hi" }],
+            max_tokens: 100,
+          }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      // Routed to the adaptor query endpoint with NO tail (alias paths
+      // are not part of the upstream URL), model preserved, max_tokens
+      // stripped exactly like /router/query requests.
+      assert.deepEqual(seen, ["/api/circuit-adaptors/ca-glm/query"]);
+      assert.equal(receivedModel, "glm-5.3");
+      assert.equal(receivedMaxTokens, "stripped");
+      assert.ok(
+        (res.headers.get("content-type") ?? "").startsWith("text/event-stream"),
+      );
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: OpenAI alias POST /v1/chat/completions routes too", async () => {
+  const seen: string[] = [];
+  const upstream = await startUpstream((req, res) => {
+    seen.push(req.url ?? "");
+    res.end("ok");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "glm-5.3",
+          targets: [
+            {
+              circuit_uid: "c-glm",
+              version_uid: "cv-glm",
+              adaptor_uid: "ca-glm",
+              model_id: "glm-5.3/alice/glm",
+            },
+          ],
+        }),
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/v1/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            model: "glm-5.3",
+            messages: [{ role: "user", content: "hi" }],
+          }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 200);
+      assert.deepEqual(seen, ["/api/circuit-adaptors/ca-glm/query"]);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: strips client accept header on adaptor-query forwards", async () => {
+  // Emulates the live platform: an adaptor that double-wraps its SSE
+  // stream when it sees the client's `accept: text/event-stream`.
+  const seenAccept: string[] = [];
+  const upstream = await startUpstream((req, res) => {
+    seenAccept.push(req.headers.accept ?? "(none)");
+    const doubled = req.headers.accept === "text/event-stream";
+    res.setHeader("content-type", "text/event-stream");
+    if (doubled) {
+      res.end('data: data: {"choices":[{"delta":{"content":"ACK"}}]}\n\n');
+    } else {
+      res.end('data: {"choices":[{"delta":{"content":"ACK"}}]}\n\n');
+    }
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async () => ({
+          model: "glm-5.3",
+          targets: [
+            {
+              circuit_uid: "c-glm",
+              version_uid: "cv-glm",
+              adaptor_uid: "ca-glm",
+              model_id: "glm-5.3/alice/glm",
+            },
+          ],
+        }),
+      },
+    });
+
+    try {
+      // Abacus sends `accept: text/event-stream` — the proxy must strip
+      // it so the adaptor's double-wrap bug never fires.
+      const res = await fetch(
+        `http://localhost:${proxy.port}/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            model: "glm-5.3",
+            stream: true,
+            messages: [{ role: "user", content: "hi" }],
+          }),
+          headers: {
+            "content-type": "application/json",
+            accept: "text/event-stream",
+          },
+        },
+      );
+      await res.text();
+      // The offending value must not survive the forward; undici
+      // substitutes a default `*/*` when accept is missing.
+      assert.notEqual(seenAccept[0], "text/event-stream");
+      // Non-adaptor pass-throughs keep the client's accept untouched.
+      const pass = await fetch(`http://localhost:${proxy.port}/api/test`, {
+        headers: { accept: "application/json" },
+      });
+      await pass.text();
+      assert.equal(seenAccept[1], "application/json");
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: alias POST with an unknown model returns the 400 error", async () => {
+  const upstream = await startUpstream((_req, res) => {
+    res.end("ok");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: { resolve: async () => null },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/chat/completions`,
+        {
+          method: "POST",
+          body: JSON.stringify({ model: "nope", messages: [] }),
+          headers: { "content-type": "application/json" },
+        },
+      );
+      assert.equal(res.status, 400);
+      const body = (await res.json()) as { error: string };
+      assert.equal(body.error, "unknown_model");
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: GET /models answers locally from the catalog", async () => {
+  let hits = 0;
+  const upstream = await startUpstream((_req, res) => {
+    hits += 1;
+    res.end("ok");
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      catalog: aliasCatalog(),
+    });
+
+    try {
+      for (const path of ["/models", "/v1/models"]) {
+        const res = await fetch(`http://localhost:${proxy.port}${path}`);
+        assert.equal(res.status, 200);
+        const body = (await res.json()) as {
+          object: string;
+          data: Array<{ id: string }>;
+        };
+        assert.equal(body.object, "list");
+        assert.deepEqual(
+          body.data.map((m) => m.id),
+          ["glm-5.3", "glm-5.3/alice/glm"],
+        );
+      }
+      assert.equal(hits, 0, "no request may reach the upstream");
     } finally {
       proxy.close();
     }
