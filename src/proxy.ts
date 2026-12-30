@@ -587,23 +587,21 @@ export function stripRouterBadge(model: string): string {
 }
 
 /**
- * OpenAI `GET /models` payload: one row per routable family, badged.
+ * OpenAI `GET /models` payload: router families (badged) and, under
+ * each, the specific circuits a user can pin instead.
  *
- * Families are the products xrouter routes (the router picks the
- * serving circuit, with failover); circuit ids are routing targets,
- * not products — listing both doubles every family in harness model
- * pickers that render one row per id (abacus's /model hub) and makes
- * routers indistinguishable from plain models. Circuit pinning stays
- * an xrouter concern (`default_circuit`, `-m <circuit model_id>`);
- * the proxy still accepts circuit ids in the request `model` field.
+ * A family is a router — xrouter picks the serving circuit — so its
+ * id carries the {@link ROUTER_BADGE} to separate it at a glance from
+ * the plain rows. The per-circuit rows beneath it (raw
+ * `family/user/model` ids, one per available wiring) are the
+ * pin-specific-model escape hatch: picking one bypasses routing.
+ * Both shapes are legitimate picks in one list; the badge is what
+ * tells them apart, which a doubled unmarked list never could.
  *
- * Each family id carries the {@link ROUTER_BADGE} so a glance shows
- * what routes, with the display name and the vendor rundown (what
- * the router picks between) in the ModelCard fields harnesses render
- * around the id.
- *
- * A family with no available/enabled circuit is skipped rather than
- * listed dead.
+ * The name/description fields ride along in the ModelCard fields
+ * harnesses render around the id (vendor rundown for routers, the
+ * owning user for circuits). Families with no available/enabled
+ * circuit are skipped rather than listed dead.
  */
 function openAiModelsList(catalog: Catalog): {
   object: "list";
@@ -623,6 +621,15 @@ function openAiModelsList(catalog: Catalog): {
       name: family.name,
       description: `auto-routes ${routable.length} circuit${routable.length === 1 ? "" : "s"} from: ${vendors.join(", ")}`,
     });
+    for (const circuit of routable) {
+      data.push({
+        id: circuit.model_id,
+        object: "model",
+        owned_by: "modelworks",
+        name: `${circuit.owner_username}/${circuit.name}`,
+        description: "specific circuit — bypasses auto-route",
+      });
+    }
   }
   return { object: "list", data };
 }
