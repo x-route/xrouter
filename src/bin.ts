@@ -216,7 +216,29 @@ async function cmdInit(opts: { force?: boolean }): Promise<void> {
 
   const after = readState();
   if (after.onboarded_model && after.onboarded_agent) {
-    console.log("\nSetup complete.");
+    console.log();
+    printStepDone("Setup complete");
+    // What to do next — Abacus-style label/command hints, the last
+    // thing on screen before the prompt returns.
+    const P = palette(process.stdout);
+    const hints: Array<[string, string]> = [
+      ["start", "cd your-project && xrouter"],
+      ["models", "xrouter models list"],
+      ["costs", "xrouter metrics"],
+    ];
+    for (const [label, command] of hints) {
+      console.log(`  ${P.dim}${label.padEnd(8)}${P.reset}${command}`);
+    }
+  } else {
+    console.log(
+      "\nSetup incomplete — run `xrouter init` again to finish, or set the missing pieces directly:",
+    );
+    if (!after.onboarded_agent) {
+      console.log("  xrouter agent set          # pick your harness");
+    }
+    if (!after.onboarded_model) {
+      console.log("  xrouter models set         # pick a default model");
+    }
   }
 }
 
