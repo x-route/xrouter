@@ -96,6 +96,11 @@ export const CONFIG_KEYS: Record<string, ConfigKeyInfo> = {
     description:
       "Prefer circuits hosted in one country (ISO alpha-2, e.g. US) or any",
   },
+  proxy_port: {
+    default: "19770",
+    description:
+      "Preferred local port for the session proxy (abacus's fixed provider base URL)",
+  },
 };
 
 /** All key names, in display order (candidate list for did-you-mean). */
@@ -168,6 +173,16 @@ export function validateConfigValue(key: string, value: string): string | null {
       return `'${value}' is not a valid ${key} value (true or false).`;
     }
   }
+  if (key === "proxy_port") {
+    const port = Number(value);
+    if (
+      !Number.isInteger(port) ||
+      port < 1 ||
+      port > 65535
+    ) {
+      return `'${value}' is not a valid port (1-65535).`;
+    }
+  }
   return null;
 }
 
@@ -222,6 +237,21 @@ export function normalizeConfig(raw: XrouterConfig): NormalizedConfig {
       throw new Error(
         `'${String(raw)}' is not a valid ${key} value (true or false). (in config.json)`,
       );
+    }
+  }
+
+  {
+    const raw = (config as unknown as Record<string, unknown>).proxy_port;
+    if (raw !== undefined && raw !== null) {
+      // Hand-edited files may hold a string port — canonicalize.
+      const port =
+        typeof raw === "string" && /^[0-9]+$/.test(raw) ? Number(raw) : raw;
+      if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error(
+          `'${String(raw)}' is not a valid proxy_port (1-65535). (in config.json)`,
+        );
+      }
+      (config as unknown as Record<string, unknown>).proxy_port = port;
     }
   }
 

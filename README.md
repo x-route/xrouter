@@ -267,6 +267,7 @@ xrouter config unset default_circuit       # back to Auto Route
 | `routing_strategy` | `optimal` `balanced` `cheapest` `fastest` `reliable` `weighted` `random` `round-robin` | `optimal` |
 | `prefer_zdr` | `true` `false` | `true` |
 | `preferred_country` | `any` or an ISO 3166-1 alpha-2 code (e.g. `US`, `DE`) | `any` |
+| `proxy_port` | `1`–`65535` (the session proxy's preferred local port; abacus's registered provider names it) | `19770` |
 | `zdr_only` | `true` `false` | `false` |
 
 `xrouter config set` validates before writing — an unknown agent, circuit, or enum value is rejected with the valid choices (and a did-you-mean for typos) instead of corrupting the config. A hand-edited `config.json` that no longer parses produces an actionable error naming the file, not a stack trace; unknown keys are dropped with a warning.
@@ -290,7 +291,7 @@ xrouter supports multiple agents via a plugin system. Currently built-in:
 
 - **opencode** — [OpenCode](https://opencode.ai) CLI (V2 with MCP 2.0 support)
 - **opencode-desktop** — [OpenCode Desktop](https://opencode.ai/desktop) (macOS, Windows, Linux)
-- **abacus** — [Abacus](https://abacus.empero.org), Empero's terminal coding agent. xrouter drives it entirely through environment variables (`ABACUS_BASE_URL` → the local proxy, `ABACUS_MODEL` → your default circuit, `--protocol chat-completions`), so nothing is written to abacus's own config. Install from [github.com/empero-org/abacus/releases](https://github.com/empero-org/abacus/releases/latest). The proxy also serves OpenAI-conventional paths for it (`POST /chat/completions`, `GET /models`).
+- **abacus** — [Abacus](https://abacus.empero.org), Empero's terminal coding agent. Launches through a named `modelworks` provider that xrouter registers in `~/.abacus/config.toml` (port **19770**, change with `xrouter config set proxy_port <port>`), so abacus shows `modelworks/<model>` in its header and lists the ModelWorks catalog under a named provider in `/model`. That registration needs the local proxy on the pinned port; when the port is busy (a second xrouter session) or the file is unwritable, the launch falls back to the pure-env bridge (`ABACUS_BASE_URL` → the proxy, `ABACUS_MODEL` → your default circuit), which abacus labels `cli/<model>`. Wire either way: `--protocol chat-completions` (the proxy also serves the OpenAI-conventional `POST /chat/completions` and `GET /models`). Install from [github.com/empero-org/abacus/releases](https://github.com/empero-org/abacus/releases/latest).
 
 `xrouter agent opencode-desktop` looks for `~/Applications/OpenCode.app` or `/Applications/OpenCode.app` on macOS, the standard per-user/system install locations on Windows, and `~/Applications/OpenCode.AppImage` or `opencode-desktop` on Linux. It configures the desktop background service with the generated config and restores the previous service environment when the app exits.
 

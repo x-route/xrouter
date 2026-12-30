@@ -1,20 +1,35 @@
 /**
- * Abacus agent — Empero's terminal coding agent (https://abacus.empero.org),
- * driven entirely through environment variables: `ABACUS_BASE_URL` points
- * it at the local xrouter proxy and `ABACUS_MODEL` pins the default
- * circuit. No generated config file and nothing written to disk — unlike
- * the OpenCode targets, the bridge between harness and proxy is pure env.
+ * Abacus agent — Empero's terminal coding agent (https://abacus.empero.org).
  *
- * Wire: abacus speaks `--protocol chat-completions` (the OpenAI
- * chat-completions shape), the format the ModelWorks proxy serves
- * natively. The anthropic/responses protocols have no proxy support
- * and must never be passed.
+ * Preferred path: a named `modelworks` provider registered in
+ * `~/.abacus/config.toml` (`agents/abacus_provider.ts`), so the
+ * harness shows `modelworks/<model>` in its header, lists us under a
+ * named provider in `/model` and `/config`, and resolves the wire
+ * protocol from the registration. This needs the session proxy on a
+ * pinned port — the registration's base URL must be stable.
+ *
+ * Fallback path (pinned port busy, registration unwritable): the
+ * original pure-env bridge — `ABACUS_BASE_URL` points abacus at the
+ * proxy and `ABACUS_MODEL` pins the model. Abacus calls that an
+ * inline connection and shows it as `cli/<model>`.
+ *
+ * Wire either way: abacus speaks `--protocol chat-completions` (the
+ * OpenAI chat-completions shape), the format the ModelWorks proxy
+ * serves natively. The anthropic/responses protocols have no proxy
+ * support and must never be passed.
  *
  * @module
  */
 
 import { resolveDefaultModel } from "../catalog.js";
+import { readConfig } from "../project.js";
 import { hasBinary } from "./detect.js";
+import {
+  ABACUS_PROVIDER_ID,
+  abacusConfigTomlPath,
+  abacusProxyPort,
+  registerAbacusProvider,
+} from "./abacus_provider.js";
 import {
   runAgentSession,
   type AgentSessionTarget,
@@ -36,9 +51,10 @@ const ABACUS_INSTALL = [
 ];
 
 /**
- * The environment that connects abacus to the ModelWorks proxy. Pure
- * (testable without a TTY or proxy): given the proxy port and the
- * default model id, produce the three env vars abacus reads.
+ * The environment that connects abacus to the ModelWorks proxy on the
+ * fallback path. Pure (testable without a TTY or proxy): given the
+ * proxy port and the default model id, produce the three env vars
+ * abacus reads.
  */
 export function buildAbacusEnv(
   proxyPort: number,
@@ -71,31 +87,64 @@ export function resolveAbacusBinary(): string | null {
 }
 
 /** The abacus session target (exported for tests). */
-export const abacusTarget: AgentSessionTarget = {  name: "abacus",
+export const abacusTarget: AgentSessionTarget = {
+  name: "abacus",
   resolve: () => resolveAbacusBinary(),
   printInstallHint: printAbacusInstallHint,
 
+  preferredProxyPort: (config) => abacusProxyPort(config),
+
   prepare(_resolved, runtime, opts): AgentSpawnSpec {
+    const pinned = abacusProxyPort(readConfig());
+    // Claude-style harnesses speak other wire formats we do not
+    // proxy; pin the OpenAI chat-completions shape explicitly so the
+    // user's abacus config cannot silently pick another one.
+    const args = ["--protocol", "chat-completions"];
+    if (runtime.proxyPort === pinned) {
+      try {
+        registerAbacusProvider(`http://127.0.0.1:${pinned}`);
+        // Named-provider mode: abacus resolves modelworks/<model>
+        // through its own settings, so its header and /model speak
+        // "modelworks" instead of the inline "cli". Passthrough
+        // args come after, so a user's own -m still wins.
+        return {
+          command: "abacus",
+          args: [...args, "-m", `${ABACUS_PROVIDER_ID}/${runtime.defaultModel}`, ...opts.args],
+          env: {},
+        };
+      } catch (err) {
+        runtime.debug(
+          `abacus provider registration failed (${(err as Error).message}) — inline env mode`,
+        );
+      }
+    } else {
+      runtime.debug(
+        `pinned proxy port ${pinned} is busy — inline env mode for this launch`,
+      );
+    }
     return {
       command: "abacus",
-      // Claude-style harnesses speak other wire formats we do not
-      // proxy; pin the OpenAI chat-completions shape explicitly so the
-      // user's abacus config cannot silently pick another one.
-      args: ["--protocol", "chat-completions", ...opts.args],
+      args: [...args, ...opts.args],
       env: buildAbacusEnv(runtime.proxyPort, runtime.defaultModel),
     };
   },
 
   printRuntime(runtime) {
-    console.log(
-      `Proxy: http://localhost:${runtime.proxyPort} → ${runtime.apiBase}`,
-    );
+    const pinned = abacusProxyPort(readConfig());
+    console.log(`Proxy: http://localhost:${runtime.proxyPort} → ${runtime.apiBase}`);
     console.log("");
-    console.log("Abacus launch settings:");
-    for (const [key, value] of Object.entries(
-      buildAbacusEnv(runtime.proxyPort, runtime.defaultModel),
-    )) {
-      console.log(`  ${key}=${value}`);
+    if (runtime.proxyPort === pinned) {
+      console.log("Abacus launch mode: named provider");
+      console.log(`  provider: ${ABACUS_PROVIDER_ID} (registered in ${abacusConfigTomlPath()})`);
+      console.log(`  model: ${ABACUS_PROVIDER_ID}/${runtime.defaultModel}`);
+    } else {
+      console.log("Abacus launch mode: inline env (pinned port busy)");
+      console.log("Abacus launch settings:");
+      for (const [key, value] of Object.entries(
+        buildAbacusEnv(runtime.proxyPort, runtime.defaultModel),
+      )) {
+        console.log(`  ${key}=${value}`);
+      }
     }
     console.log("  --protocol chat-completions");
   },
