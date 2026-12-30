@@ -124,8 +124,10 @@ export function upsertAbacusProviderTOML(
 
 /**
  * Ensure abacus's config names a `modelworks` provider pointing at
- * the proxy's pinned base URL. Throws on unwritable files — the caller
- * falls back to the env-driven inline path for that launch.
+ * the proxy's pinned base URL, and drop abacus's cached copy of our
+ * model list so the next `/model` refresh picks up the current
+ * catalog shape. Throws on unwritable files — the caller falls back
+ * to the env-driven inline path for that launch.
  */
 export function registerAbacusProvider(baseUrl: string): void {
   const configPath = abacusConfigTomlPath();
@@ -136,7 +138,30 @@ export function registerAbacusProvider(baseUrl: string): void {
     // Missing file (first launch) is the append case.
   }
   const next = upsertAbacusProviderTOML(existing, baseUrl);
-  if (next === existing) return;
+  if (next === existing) {
+    dropStaleCatalogCache();
+    return;
+  }
   fs.mkdirSync(abacusHomeDir(), { recursive: true });
   fs.writeFileSync(configPath, next);
+  dropStaleCatalogCache();
+}
+
+/**
+ * Forget abacus's cached discovery of our models
+ * (`~/.abacus/models/modelworks.json`). The cache is a mirror of
+ * this proxy's `/models` answer — the proxy is not running between
+ * sessions, so a cached list can only be stale, and the hub
+ * re-discovers on demand. Best-effort: an undeletable cache must
+ * not fail a launch.
+ */
+function dropStaleCatalogCache(): void {
+  try {
+    fs.rmSync(
+      path.join(abacusHomeDir(), "models", `${ABACUS_PROVIDER_ID}.json`),
+      { force: true },
+    );
+  } catch {
+    // Ignore — the cache refreshes anyway once abacus can write it.
+  }
 }

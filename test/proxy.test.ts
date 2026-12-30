@@ -1224,6 +1224,35 @@ function aliasCatalog(): Catalog {
           },
         ],
       },
+      {
+        // A family whose only circuit is unavailable must not be
+        // offered as a pickable model.
+        id: "glm-5.3-flash",
+        name: "GLM 5.3 Flash",
+        vendor: "z-ai",
+        default: false,
+        circuits: [
+          {
+            circuit_uid: "c-flash",
+            version_uid: "cv-flash",
+            version_state: "STOPPED",
+            adaptor_uid: "ca-flash",
+            zdr_verified: true,
+            declared_countries: [],
+            detected_countries: [],
+            name: "flash",
+            owner_username: "alice",
+            description: "",
+            family_id: "glm-5.3-flash",
+            model_id: "glm-5.3-flash/alice/flash",
+            weight: 1,
+            enabled: true,
+            pricing: null,
+            stats: null,
+            available: false,
+          },
+        ],
+      },
     ],
   };
 }
@@ -1473,9 +1502,12 @@ test("proxy: GET /models answers locally from the catalog", async () => {
           data: Array<{ id: string }>;
         };
         assert.equal(body.object, "list");
+        // One row per routable family — no per-circuit duplicates
+        // (pickers show one row per id; circuits are routing targets,
+        // not products), and no dead families.
         assert.deepEqual(
           body.data.map((m) => m.id),
-          ["glm-5.3", "glm-5.3/alice/glm"],
+          ["glm-5.3"],
         );
       }
       assert.equal(hits, 0, "no request may reach the upstream");

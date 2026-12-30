@@ -185,6 +185,26 @@ test("registerAbacusProvider: writes ~/.abacus/config.toml, idempotent", () => {
   }
 });
 
+test("registerAbacusProvider: drops abacus's cached model list so /model re-discovers", () => {
+  const home = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "abacus-home-"));
+  process.env.ABACUS_HOME = home;
+  try {
+    registerAbacusProvider(BASE_URL);
+    const cacheDir = path.join(home, "models");
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, "modelworks.json"), '{"stale": true}');
+
+    // Re-registering (idempotent config) still drops the cache: the
+    // cache is a mirror of our live /models answer and must never
+    // outlive a session.
+    registerAbacusProvider(BASE_URL);
+    assert.ok(!fs.existsSync(path.join(cacheDir, "modelworks.json")));
+  } finally {
+    delete process.env.ABACUS_HOME;
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test("registerAbacusProvider: respects an unwritable directory by throwing", () => {
   const home = fs.mkdtempSync(path.join(process.env.TMPDIR ?? "/tmp", "abacus-home-"));
   // A plain file sits where the home *directory* belongs: mkdirSync
