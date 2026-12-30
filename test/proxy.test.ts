@@ -1507,17 +1507,19 @@ test("proxy: GET /models answers locally from the catalog", async () => {
           }>;
         };
         assert.equal(body.object, "list");
-        // One row per routable family, badged so a glance shows what
-        // routes; no per-circuit duplicates, no dead families. The
-        // display name and vendor rundown ride the ModelCard fields.
+        // The router row first, then its specific circuits under it:
+        // badged family, then the pin-target `family/user/model` ids.
+        // Dead families are absent (the fixture's second family has
+        // no available circuit).
         assert.deepEqual(
           body.data.map((m) => m.id),
-          ["glm-5.3 (Router)"],
+          ["glm-5.3 (Router)", "glm-5.3/alice/glm"],
         );
-        const row = body.data[0];
-        assert.equal(row.name, "GLM 5.3");
-        assert.match(row.description ?? "", /alice/);
-        assert.equal(row.owned_by, "modelworks");
+        const [routerRow, circuitRow] = body.data;
+        assert.equal(routerRow.name, "GLM 5.3");
+        assert.match(routerRow.description ?? "", /alice/);
+        assert.equal(circuitRow.name, "alice/glm");
+        assert.match(circuitRow.description ?? "", /bypasses/);
       }
       assert.equal(hits, 0, "no request may reach the upstream");
     } finally {
