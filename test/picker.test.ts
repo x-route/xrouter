@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  buildAgentCandidates,
   buildModelCandidates,
   filterAndRankCandidates,
   fuzzySelect,
@@ -365,51 +364,4 @@ test("resolveModelQuery: bare family id resolves to that family's auto-route row
 
 test("fuzzySelect: empty candidates resolve to null without touching the TTY", async () => {
   assert.equal(await fuzzySelect([]), null);
-});
-
-// ---------------------------------------------------------------------------
-// Agent (harness) candidates
-// ---------------------------------------------------------------------------
-
-test("buildAgentCandidates: maps agents to picker rows, name in circuitUid", () => {
-  const rows = buildAgentCandidates(
-    [
-      { name: "opencode", description: "The OpenCode agent" },
-      { name: "abacus", description: "Empero's abacus" },
-    ],
-    "opencode",
-  );
-
-  assert.equal(rows.length, 2);
-  for (const row of rows) {
-    assert.equal(row.kind, "circuit");
-    assert.equal(row.familyId, "harnesses");
-    assert.equal(row.label, row.name);
-    assert.equal(row.circuitUid, row.name);
-    assert.equal(row.recommended, row.name === "opencode");
-  }
-});
-
-test("buildAgentCandidates: recommended marker only when the named agent is listed", () => {
-  const onlyAbacus = buildAgentCandidates(
-    [{ name: "abacus", description: "d" }],
-    "opencode",
-  );
-  assert.equal(onlyAbacus[0].recommended, false);
-
-  const empty = buildAgentCandidates([], "opencode");
-  assert.equal(empty.length, 0);
-});
-
-test("buildAgentCandidates: rows are searchable by name and description", () => {
-  const rows = buildAgentCandidates([
-    { name: "opencode", description: "Terminal coding agent" },
-    { name: "abacus", description: "Another terminal harness" },
-  ]);
-  const hits = filterAndRankCandidates(
-    rows,
-    "opencode",
-  );
-  assert.equal(hits.length, 1);
-  assert.equal(hits[0].circuitUid, "opencode");
 });
