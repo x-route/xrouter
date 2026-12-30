@@ -36,7 +36,7 @@ import {
 import { openSessionLog } from "../session_log.js";
 import { startProxy } from "../proxy.js";
 import { CatalogRouter } from "../router.js";
-import type { Catalog, Credentials, RunCircuitInfo } from "../types.js";
+import type { Catalog, Credentials, RunCircuitInfo, XrouterConfig } from "../types.js";
 import type { AgentContext, LaunchOptions, LaunchResult } from "./types.js";
 
 import buildInfo from "../build-info.json" with { type: "json" };
@@ -81,6 +81,13 @@ export interface AgentSessionTarget {
   describe?(resolved: unknown): string | undefined;
   /** Print install instructions when `resolve()` returns null. */
   printInstallHint(): void;
+  /**
+   * Preferred local proxy port for this harness, or null for any
+   * free port. Harnesses that register a fixed base URL in their own
+   * config (abacus) need a stable port; a busy preferred port falls
+   * back to a random one and that launch degrades to env mode.
+   */
+  preferredProxyPort?(config: XrouterConfig): number | null;
   /** Build the spawn command/env once the proxy is up. */
   prepare(
     resolved: unknown,
@@ -250,6 +257,7 @@ export async function runAgentSession(
 
   const proxy = await startProxy({
     apiBase: ctx.apiBase,
+    port: target.preferredProxyPort?.(ctx.config) ?? undefined,
     getAccessToken: ctx.getAccessToken,
     refreshToken,
     router,

@@ -195,6 +195,14 @@ export interface XrouterConfig {
    * regions outrank public-IP GeoIP guesses.
    */
   preferred_country?: string;
+  /**
+   * Preferred local port for the session proxy. Only harnesses with a
+   * registered, fixed base URL care (abacus's `modelworks` provider);
+   * a busy port makes that launch fall back to an ephemeral port and
+   * the env-driven inline path. The default matches
+   * {@link DEFAULT_PROXY_PORT}.
+   */
+  proxy_port?: number;
 }
 
 /** `~/.config/xrouter/state.json` — per-user state (e.g. last agent used). */
@@ -308,6 +316,12 @@ export interface ProxyOptions {
    * (harnesses with host-only base URLs, e.g. abacus).
    */
   catalog?: Catalog;
+  /**
+   * Preferred port: bound when free, otherwise the proxy takes a
+   * random one (a registered harness provider points at this port, so
+   * a fallback also switches that launch to env-driven inline mode).
+   */
+  port?: number;
   onLog?: (method: string, path: string, status: number) => void;
   onDebug?: (entry: string) => void;
   /**

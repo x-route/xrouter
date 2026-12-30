@@ -110,6 +110,7 @@ test("CONFIG_KEYS: every key is listed in CONFIG_KEY_NAMES, version read-only", 
     "zdr_only",
     "prefer_zdr",
     "preferred_country",
+    "proxy_port",
   ]);
   assert.equal(CONFIG_KEYS.version.readonly, true);
   assert.equal(CONFIG_KEYS.routing_strategy.default, "optimal");

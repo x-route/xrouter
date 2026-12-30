@@ -490,7 +490,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
       }
     });
 
-    server.listen(0, "127.0.0.1", () => {
+    const onListening = () => {
       const addr = server.address();
       if (!addr || (typeof addr === "object" && !("port" in addr))) {
         reject(new Error("Could not bind proxy port"));
@@ -502,9 +502,29 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         close: () => server.close(),
         routedRequests: () => routedRequests,
       });
-    });
+    };
 
-    server.on("error", reject);
+    if (opts.port) {
+      // The preferred port is a convention, not a contract — anything
+      // else on this machine may hold it. One EADDRINUSE attempt falls
+      // back to a random port (the affected launch degrades to inline
+      // env mode); every other error rejects. A single handler, or
+      // the rejecter and the fallback would both fire on the same
+      // error and the re-listen would outlive the settled promise,
+      // holding the process open forever.
+      let fellBack = false;
+      server.on("error", (err: NodeJS.ErrnoException) => {
+        if (err.code === "EADDRINUSE" && !fellBack) {
+          fellBack = true;
+          server.listen(0, "127.0.0.1", onListening);
+          return;
+        }
+        reject(err);
+      });
+    } else {
+      server.on("error", reject);
+    }
+    server.listen(opts.port ?? 0, "127.0.0.1", onListening);
   });
 }
 

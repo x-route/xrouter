@@ -1486,3 +1486,82 @@ test("proxy: GET /models answers locally from the catalog", async () => {
     upstream.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// Port preference (pinned ports for registered harness providers)
+// ---------------------------------------------------------------------------
+
+test("proxy: binds the preferred port when it is free", async () => {
+  // Reserve-then-release a port to find one that is free right now.
+  const probe = http.createServer((_req, res) => res.end("{}"));
+  const probePort = await new Promise<number>((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const addr = probe.address();
+      if (typeof addr === "object" && addr) resolve(addr.port);
+      else reject(new Error("no port"));
+    });
+  });
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+
+  const proxy = await startProxy({
+    apiBase: "https://api.test",
+    port: probePort,
+    getAccessToken: () => "t",
+    refreshToken: async () => false,
+  });
+  try {
+    assert.equal(proxy.port, probePort);
+  } finally {
+    proxy.close();
+  }
+});
+
+test("proxy: a busy preferred port falls back to a random one", async () => {
+  const blocker = http.createServer((_req, res) => res.end("{}"));
+  const busyPort = await new Promise<number>((resolve, reject) => {
+    blocker.once("error", reject);
+    blocker.listen(0, "127.0.0.1", () => {
+      const addr = blocker.address();
+      if (typeof addr === "object" && addr) resolve(addr.port);
+      else reject(new Error("no port"));
+    });
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: "https://api.test",
+      port: busyPort,
+      getAccessToken: () => "t",
+      refreshToken: async () => false,
+    });
+    try {
+      assert.notEqual(proxy.port, busyPort);
+      assert.ok(proxy.port > 0);
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    blocker.close();
+  }
+});
+
+test("proxy: without a preferred port keeps binding a random one", async () => {
+  const a = await startProxy({
+    apiBase: "https://api.test",
+    getAccessToken: () => "t",
+    refreshToken: async () => false,
+  });
+  const b = await startProxy({
+    apiBase: "https://api.test",
+    getAccessToken: () => "t",
+    refreshToken: async () => false,
+  });
+  try {
+    assert.notEqual(a.port, b.port);
+  } finally {
+    a.close();
+    b.close();
+  }
+});
+
