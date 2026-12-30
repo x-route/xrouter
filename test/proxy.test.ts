@@ -1513,7 +1513,7 @@ test("proxy: GET /models answers locally from the catalog", async () => {
         // no available circuit).
         assert.deepEqual(
           body.data.map((m) => m.id),
-          ["glm-5.3 (Router)", "glm-5.3/alice/glm"],
+          ["glm-5.3 [ Router ]", "glm-5.3/alice/glm"],
         );
         const [routerRow, circuitRow] = body.data;
         assert.equal(routerRow.name, "GLM 5.3");
@@ -1530,7 +1530,7 @@ test("proxy: GET /models answers locally from the catalog", async () => {
   }
 });
 
-test("proxy: a (Router)-badged model id routes like the bare family id", async () => {
+test("proxy: a [ Router ]-badged model id routes like the bare family id", async () => {
   // The badge is presentation-only. Routing sees the stripped id; the
   // request body is never touched (the wire stays untouched), so the
   // adaptor sees exactly what the harness sent.
@@ -1576,21 +1576,23 @@ test("proxy: a (Router)-badged model id routes like the bare family id", async (
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ model: "glm-5.3 (Router)", stream: true }),
+          body: JSON.stringify({ model: "glm-5.3 [ Router ]", stream: true }),
         },
       );
       assert.equal(res.status, 200);
       // The router resolved the bare family id…
       assert.deepEqual(resolvedModels, ["glm-5.3"]);
       // …and the forwarded body is byte-untouched, badge and all.
-      assert.deepEqual(sentModels, ["glm-5.3 (Router)"]);
+      assert.deepEqual(sentModels, ["glm-5.3 [ Router ]"]);
 
-      // The strip is harmless on ids that never carried it.
+      // The strip is harmless on ids that never carried it, and still
+      // removes the original `(Router)` spelling older recents carry.
       assert.equal(stripRouterBadge("glm-5.3"), "glm-5.3");
       assert.equal(
         stripRouterBadge("glm-5.3/novita/glm-5-3"),
         "glm-5.3/novita/glm-5-3",
       );
+      assert.equal(stripRouterBadge("glm-5.3 (Router)"), "glm-5.3");
     } finally {
       proxy.close();
     }

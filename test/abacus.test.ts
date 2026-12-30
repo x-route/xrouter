@@ -157,13 +157,13 @@ test("abacusTarget.prepare: pinned port registers the provider and launches by n
       { args: [], verbose: false, debug: false, print: false },
     );
     // -m modelworks/<default family> — abacus resolves it through its
-    // own settings, so the header reads modelworks/gpt-x (Router), not
+    // own settings, so the header reads modelworks/gpt-x [ Router ], not
     // cli/gpt-x.
     assert.deepEqual(spec.args, [
       "--protocol",
       "chat-completions",
       "-m",
-      `${ABACUS_PROVIDER_ID}/gpt-x (Router)`,
+      `${ABACUS_PROVIDER_ID}/gpt-x [ Router ]`,
     ]);
     // No env override — the registration is the whole bridge.
     assert.deepEqual(spec.env, {});
@@ -194,7 +194,7 @@ test("abacusTarget.prepare: a user's own -m passthrough still wins", () => {
       "--protocol",
       "chat-completions",
       "-m",
-      "modelworks/gpt-x (Router)",
+      "modelworks/gpt-x [ Router ]",
       "-m",
       "kojo/some-model",
     ]);
@@ -275,8 +275,8 @@ test("abacusTarget.prepare: a pinned circuit model keeps its raw id (no badge)",
   }
 });
 
-test("harnessModelRef: families get the (Router) badge, circuits do not", () => {
-  assert.equal(harnessModelRef("glm-5.3"), "glm-5.3 (Router)");
+test("harnessModelRef: families get the [ Router ] badge, circuits do not", () => {
+  assert.equal(harnessModelRef("glm-5.3"), "glm-5.3 [ Router ]");
   assert.equal(
     harnessModelRef("glm-5.3/novita/glm-5-3"),
     "glm-5.3/novita/glm-5-3",
