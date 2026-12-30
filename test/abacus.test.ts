@@ -20,6 +20,7 @@ import {
   abacusAgent,
   abacusTarget,
   buildAbacusEnv,
+  harnessModelRef,
 } from "../src/agents/abacus.js";
 import { ABACUS_PROVIDER_ID, abacusConfigTomlPath } from "../src/agents/abacus_provider.js";
 import type { AgentSessionRuntime } from "../src/agents/session.js";
@@ -156,12 +157,13 @@ test("abacusTarget.prepare: pinned port registers the provider and launches by n
       { args: [], verbose: false, debug: false, print: false },
     );
     // -m modelworks/<default family> — abacus resolves it through its
-    // own settings, so the header reads modelworks/gpt-x, not cli/gpt-x.
+    // own settings, so the header reads modelworks/gpt-x (Router), not
+    // cli/gpt-x.
     assert.deepEqual(spec.args, [
       "--protocol",
       "chat-completions",
       "-m",
-      `${ABACUS_PROVIDER_ID}/gpt-x`,
+      `${ABACUS_PROVIDER_ID}/gpt-x (Router)`,
     ]);
     // No env override — the registration is the whole bridge.
     assert.deepEqual(spec.env, {});
@@ -192,7 +194,7 @@ test("abacusTarget.prepare: a user's own -m passthrough still wins", () => {
       "--protocol",
       "chat-completions",
       "-m",
-      "modelworks/gpt-x",
+      "modelworks/gpt-x (Router)",
       "-m",
       "kojo/some-model",
     ]);
@@ -247,6 +249,38 @@ test("abacusTarget.prepare: a failed registration falls back to inline env mode"
     delete process.env.ABACUS_HOME;
     fs.rmSync(blocker, { recursive: true, force: true });
   }
+});
+
+test("abacusTarget.prepare: a pinned circuit model keeps its raw id (no badge)", () => {
+  const abacusHome = fs.mkdtempSync(path.join(os.tmpdir(), "abacus-home-"));
+  process.env.ABACUS_HOME = abacusHome;
+  const isolated = withXrouterConfigHome({ version: 1, proxy_port: 45678 });
+  try {
+    const spec = abacusTarget.prepare(
+      "abacus",
+      // default_circuit pinned → circuit model_id, a specific model.
+      fixtureRuntime({ proxyPort: 45678, defaultModel: "gpt-x/alice/gpt-fast" }),
+      { args: [], verbose: false, debug: false, print: false },
+    );
+    assert.deepEqual(spec.args, [
+      "--protocol",
+      "chat-completions",
+      "-m",
+      "modelworks/gpt-x/alice/gpt-fast",
+    ]);
+  } finally {
+    isolated.cleanup();
+    delete process.env.ABACUS_HOME;
+    fs.rmSync(abacusHome, { recursive: true, force: true });
+  }
+});
+
+test("harnessModelRef: families get the (Router) badge, circuits do not", () => {
+  assert.equal(harnessModelRef("glm-5.3"), "glm-5.3 (Router)");
+  assert.equal(
+    harnessModelRef("glm-5.3/novita/glm-5-3"),
+    "glm-5.3/novita/glm-5-3",
+  );
 });
 
 test("abacusTarget.preferredProxyPort: config override is honored", () => {

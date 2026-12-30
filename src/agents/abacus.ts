@@ -24,6 +24,7 @@
 import { resolveDefaultModel } from "../catalog.js";
 import { readConfig } from "../project.js";
 import { hasBinary } from "./detect.js";
+import { ROUTER_BADGE, stripRouterBadge } from "../proxy.js";
 import {
   ABACUS_PROVIDER_ID,
   abacusConfigTomlPath,
@@ -72,6 +73,18 @@ export function buildAbacusEnv(
   };
 }
 
+/**
+ * The model ref abacus should name: family ids get the (Router) badge
+ * (matching the `/model` rows) so the header shows what routes; pinned
+ * circuit model ids (`family/owner/model`, two-plus slashes) keep
+ * their raw id — they are a specific model, not a router.
+ */
+export function harnessModelRef(defaultModel: string): string {
+  return defaultModel.includes("/")
+    ? defaultModel
+    : `${defaultModel}${ROUTER_BADGE}`;
+}
+
 /** Print install hints when the `abacus` binary is missing. */
 function printAbacusInstallHint(): void {
   console.error("\n✗ abacus is not installed.\n");
@@ -109,7 +122,12 @@ export const abacusTarget: AgentSessionTarget = {
         // args come after, so a user's own -m still wins.
         return {
           command: "abacus",
-          args: [...args, "-m", `${ABACUS_PROVIDER_ID}/${runtime.defaultModel}`, ...opts.args],
+          args: [
+            ...args,
+            "-m",
+            `${ABACUS_PROVIDER_ID}/${harnessModelRef(runtime.defaultModel)}`,
+            ...opts.args,
+          ],
           env: {},
         };
       } catch (err) {
@@ -136,7 +154,7 @@ export const abacusTarget: AgentSessionTarget = {
     if (runtime.proxyPort === pinned) {
       console.log("Abacus launch mode: named provider");
       console.log(`  provider: ${ABACUS_PROVIDER_ID} (registered in ${abacusConfigTomlPath()})`);
-      console.log(`  model: ${ABACUS_PROVIDER_ID}/${runtime.defaultModel}`);
+      console.log(`  model: ${ABACUS_PROVIDER_ID}/${harnessModelRef(runtime.defaultModel)}`);
     } else {
       console.log("Abacus launch mode: inline env (pinned port busy)");
       console.log("Abacus launch settings:");

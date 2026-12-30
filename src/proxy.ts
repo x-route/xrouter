@@ -121,6 +121,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         // Resolve the route (if this is a router request).
         let routeTargets: ProxyRouteTarget[] = [];
         let targetUrl: URL;
+        let routedModel: string | null = null;
         if (isRouterQuery) {
           const model = extractModel(body);
           if (!model) {
@@ -130,26 +131,30 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
             });
             return;
           }
+          // The badge is presentation-only (harness /model rows);
+          // routing sees the raw family/circuit id.
+          const harnessModel = stripRouterBadge(model);
+          routedModel = harnessModel;
           // Usage-aware routing hint: the request's approximate input size.
           // Computed, never injected — the wire stays untouched.
           const approxInputTokens = body
             ? Math.ceil(body.length / 4)
             : undefined;
           const plan = await opts.router!.resolve(
-            model,
+            harnessModel,
             approxInputTokens !== undefined ? { approxInputTokens } : undefined,
           );
           if (!plan) {
             sendJson(res, 400, {
               error: "unknown_model",
-              message: `Unknown model '${model}'. Run \`xrouter models list\`.`,
+              message: `Unknown model '${harnessModel}'. Run \`xrouter models list\`.`,
             });
             return;
           }
           if (plan.targets.length === 0) {
             sendJson(res, 503, {
               error: "no_route",
-              message: `No available circuit for '${model}'.`,
+              message: `No available circuit for '${harnessModel}'.`,
             });
             return;
           }
@@ -163,7 +168,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
             incomingUrl.search,
           );
           debug(
-            `route ${model} → ${routeTargets
+            `route ${harnessModel} → ${routeTargets
               .map(
                 (t) => `${t.model_id}${t.version_state ? ` [${t.version_state}]` : ""}`,
               )
@@ -224,7 +229,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
 
         if (routeTargets.length > 0 && isRouterQuery) {
           opts.onSessionEvent?.("route", {
-            model: extractModel(body),
+            model: routedModel,
             targets: routeTargets.map((t) => t.model_id),
           });
         }
@@ -566,7 +571,23 @@ function buildRouteUrl(
 }
 
 /**
- * OpenAI `GET /models` payload: one row per routable family.
+ * The harness-facing badge for auto-route families: a family row in
+ * `/model` is a router — xrouter picks the serving circuit — and a
+ * plain model id is indistinguishable from one. Stripped by the proxy
+ * before routing (see {@link stripRouterBadge}).
+ */
+export const ROUTER_BADGE = " (Router)";
+
+/**
+ * Remove the harness-facing (Router) badge from a request model id.
+ * The badge is presentation-only; the wire model is the raw family id.
+ */
+export function stripRouterBadge(model: string): string {
+  return model.replace(/ \(Router\)$/, "");
+}
+
+/**
+ * OpenAI `GET /models` payload: one row per routable family, badged.
  *
  * Families are the products xrouter routes (the router picks the
  * serving circuit, with failover); circuit ids are routing targets,
@@ -576,20 +597,32 @@ function buildRouteUrl(
  * an xrouter concern (`default_circuit`, `-m <circuit model_id>`);
  * the proxy still accepts circuit ids in the request `model` field.
  *
+ * Each family id carries the {@link ROUTER_BADGE} so a glance shows
+ * what routes, with the display name and the vendor rundown (what
+ * the router picks between) in the ModelCard fields harnesses render
+ * around the id.
+ *
  * A family with no available/enabled circuit is skipped rather than
  * listed dead.
  */
 function openAiModelsList(catalog: Catalog): {
   object: "list";
-  data: Array<{ id: string; object: "model"; owned_by: string }>;
+  data: Array<Record<string, unknown>>;
 } {
-  const data: Array<{ id: string; object: "model"; owned_by: string }> = [];
+  const data: Array<Record<string, unknown>> = [];
   for (const family of catalog.families) {
-    const routable = family.circuits.some(
+    const routable = family.circuits.filter(
       (c) => c.available && c.enabled && c.adaptor_uid,
     );
-    if (!routable) continue;
-    data.push({ id: family.id, object: "model", owned_by: "modelworks" });
+    if (routable.length === 0) continue;
+    const vendors = [...new Set(routable.map((c) => c.owner_username))];
+    data.push({
+      id: `${family.id}${ROUTER_BADGE}`,
+      object: "model",
+      owned_by: "modelworks",
+      name: family.name,
+      description: `auto-routes ${routable.length} circuit${routable.length === 1 ? "" : "s"} from: ${vendors.join(", ")}`,
+    });
   }
   return { object: "list", data };
 }

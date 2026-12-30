@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { test } from "node:test";
 
-import { startProxy } from "../src/proxy.js";
+import { startProxy, stripRouterBadge } from "../src/proxy.js";
 import type { Catalog } from "../src/types.js";
 
 /** Start a mock upstream server that records requests. */
@@ -1499,18 +1499,96 @@ test("proxy: GET /models answers locally from the catalog", async () => {
         assert.equal(res.status, 200);
         const body = (await res.json()) as {
           object: string;
-          data: Array<{ id: string }>;
+          data: Array<{
+            id: string;
+            name?: string;
+            description?: string;
+            owned_by?: string;
+          }>;
         };
         assert.equal(body.object, "list");
-        // One row per routable family — no per-circuit duplicates
-        // (pickers show one row per id; circuits are routing targets,
-        // not products), and no dead families.
+        // One row per routable family, badged so a glance shows what
+        // routes; no per-circuit duplicates, no dead families. The
+        // display name and vendor rundown ride the ModelCard fields.
         assert.deepEqual(
           body.data.map((m) => m.id),
-          ["glm-5.3"],
+          ["glm-5.3 (Router)"],
         );
+        const row = body.data[0];
+        assert.equal(row.name, "GLM 5.3");
+        assert.match(row.description ?? "", /alice/);
+        assert.equal(row.owned_by, "modelworks");
       }
       assert.equal(hits, 0, "no request may reach the upstream");
+    } finally {
+      proxy.close();
+    }
+  } finally {
+    upstream.close();
+  }
+});
+
+test("proxy: a (Router)-badged model id routes like the bare family id", async () => {
+  // The badge is presentation-only. Routing sees the stripped id; the
+  // request body is never touched (the wire stays untouched), so the
+  // adaptor sees exactly what the harness sent.
+  const resolvedModels: string[] = [];
+  const sentModels: string[] = [];
+  const upstream = await startUpstream((req, res) => {
+    let data = "";
+    req.on("data", (chunk) => (data += chunk));
+    req.on("end", () => {
+      const parsed = JSON.parse(data);
+      sentModels.push(parsed.model);
+      res.setHeader("content-type", "text/event-stream");
+      res.end("data: ok\n\n");
+    });
+  });
+
+  try {
+    const proxy = await startProxy({
+      apiBase: `http://localhost:${upstream.port}`,
+      getAccessToken: () => "tok",
+      refreshToken: async () => false,
+      router: {
+        resolve: async (model) => {
+          resolvedModels.push(model);
+          return {
+            model,
+            targets: [
+              {
+                circuit_uid: "c-glm",
+                version_uid: "cv-glm",
+                adaptor_uid: "ca-glm",
+                model_id: "glm-5.3/alice/glm",
+              },
+            ],
+          };
+        },
+      },
+    });
+
+    try {
+      const res = await fetch(
+        `http://localhost:${proxy.port}/chat/completions`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ model: "glm-5.3 (Router)", stream: true }),
+        },
+      );
+      assert.equal(res.status, 200);
+      // The router resolved the bare family id…
+      assert.deepEqual(resolvedModels, ["glm-5.3"]);
+      // …and the forwarded body is byte-untouched, badge and all.
+      assert.deepEqual(sentModels, ["glm-5.3 (Router)"]);
+
+      // The strip is harmless on ids that never carried it.
+      assert.equal(stripRouterBadge("glm-5.3"), "glm-5.3");
+      assert.equal(
+        stripRouterBadge("glm-5.3/novita/glm-5-3"),
+        "glm-5.3/novita/glm-5-3",
+      );
     } finally {
       proxy.close();
     }
@@ -1522,7 +1600,6 @@ test("proxy: GET /models answers locally from the catalog", async () => {
 // ---------------------------------------------------------------------------
 // Port preference (pinned ports for registered harness providers)
 // ---------------------------------------------------------------------------
-
 test("proxy: binds the preferred port when it is free", async () => {
   // Reserve-then-release a port to find one that is free right now.
   const probe = http.createServer((_req, res) => res.end("{}"));
