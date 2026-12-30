@@ -576,14 +576,16 @@ function buildRouteUrl(
  * plain model id is indistinguishable from one. Stripped by the proxy
  * before routing (see {@link stripRouterBadge}).
  */
-export const ROUTER_BADGE = " (Router)";
+export const ROUTER_BADGE = " [ Router ]";
 
 /**
- * Remove the harness-facing (Router) badge from a request model id.
+ * Remove the harness-facing [ Router ] badge from a request model id.
  * The badge is presentation-only; the wire model is the raw family id.
+ * The original `(Router)` spelling still strips so recents saved by
+ * earlier builds keep routing.
  */
 export function stripRouterBadge(model: string): string {
-  return model.replace(/ \(Router\)$/, "");
+  return model.replace(/ (?:\[ Router \]|\(Router\))$/, "");
 }
 
 /**

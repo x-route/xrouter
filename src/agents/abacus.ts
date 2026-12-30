@@ -74,7 +74,7 @@ export function buildAbacusEnv(
 }
 
 /**
- * The model ref abacus should name: family ids get the (Router) badge
+ * The model ref abacus should name: family ids get the [ Router ] badge
  * (matching the `/model` rows) so the header shows what routes; pinned
  * circuit model ids (`family/owner/model`, two-plus slashes) keep
  * their raw id — they are a specific model, not a router.
