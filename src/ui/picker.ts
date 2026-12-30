@@ -322,6 +322,11 @@ export function fuzzySelect(
     const finish = (value: ModelCandidate | null): void => {
       stdin.removeListener("keypress", onKey);
       stdin.setRawMode(wasRaw);
+      // Hand stdin back paused — the state other prompts expect to
+      // find (see the resume note above). Leaving it resumed keeps it
+      // an active handle and the process never exits after the last
+      // step, so the wizard "hangs" after Setup complete.
+      stdin.pause();
       erase();
       resolve(value);
     };
