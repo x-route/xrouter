@@ -20,12 +20,8 @@
  */
 
 import { listAgents, listAvailableAgents } from "./agents/registry.js";
-import {
-  buildAgentCandidates,
-  buildModelCandidates,
-  fuzzySelect,
-  type ModelCandidate,
-} from "./ui/picker.js";
+import { buildModelCandidates, fuzzySelect, type ModelCandidate } from "./ui/picker.js";
+import { promptMenu, type MenuRow } from "./ui/menu.js";
 import { log } from "./log.js";
 import { loadCatalog } from "./catalog.js";
 import type { Catalog } from "./types.js";
@@ -34,16 +30,13 @@ import { printStepDone } from "./ui/banner.js";
 import { getValidAccessToken, loadCredentials, getApiBase } from "./auth.js";
 import { readConfig, readState, writeConfig, writeState } from "./project.js";
 
-/** Injectable pickers — tests pass fakes; prod uses fuzzySelect. */
+/** Injectable pickers — tests pass fakes; prod uses the real UI. */
 export interface OnboardingPickers {
   pickModel?(
     candidates: ModelCandidate[],
     initialQuery?: string,
   ): Promise<ModelCandidate | null>;
-  pickAgent?(
-    candidates: ModelCandidate[],
-    initialQuery?: string,
-  ): Promise<ModelCandidate | null>;
+  pickAgent?(rows: MenuRow[]): Promise<MenuRow | null>;
 }
 
 export interface OnboardingOptions {
@@ -70,29 +63,42 @@ function isWizardInteractive(): boolean {
 // Harness step
 // ---------------------------------------------------------------------------
 
+/** Harness rows for the menu: installed harnesses, opencode recommended. */
+function harnessRows(
+  available: Array<{ name: string; description: string }>,
+): MenuRow[] {
+  return available.map((a) => ({
+    label: a.name,
+    detail: a.description,
+    badge: a.name === "opencode" ? "recommended" : undefined,
+  }));
+}
+
 /**
  * Resolve the harness to default to from the installed list. Exactly one
  * option is taken directly (no pointless prompt); two or more open the
- * picker. Returns the agent name, or null when the user cancels.
+ * numbered menu. Returns the agent name, or null when the user cancels.
  */
 async function pickHarness(
   pickers: OnboardingPickers,
   available: Array<{ name: string; description: string }>,
 ): Promise<string | null> {
   if (available.length === 1) return available[0].name;
-  const pick = pickers.pickAgent ?? defaultPickAgent;
-  const picked = await pick(buildAgentCandidates(available, "opencode"));
-  // buildAgentCandidates carries the agent name in circuitUid.
-  return picked?.circuitUid ?? null;
+  const rows = harnessRows(available);
+  const picked = await (pickers.pickAgent ?? defaultPickAgent)(rows);
+  return picked?.label ?? null;
 }
 
-async function defaultPickAgent(
-  candidates: ModelCandidate[],
-  initialQuery?: string,
-): Promise<ModelCandidate | null> {
-  return fuzzySelect(candidates, {
-    title: "Pick your default agent harness",
-    initialQuery,
+async function defaultPickAgent(rows: MenuRow[]): Promise<MenuRow | null> {
+  const defaultIndex = Math.max(1, rows.findIndex((r) => r.label === "opencode") + 1);
+  return promptMenu({
+    title: "Connect your agent harness",
+    note:
+      "xrouter provides the models — this picks which coding tool it drives. " +
+      "Change it any time with `xrouter agent set`.",
+    rows,
+    promptLabel: "Harness",
+    defaultIndex,
   });
 }
 

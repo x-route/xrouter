@@ -24,6 +24,7 @@ import {
   runOnboarding,
   type OnboardingPickers,
 } from "../src/onboarding.js";
+import type { MenuRow } from "../src/ui/menu.js";
 import type { Catalog } from "../src/types.js";
 import { withXrouterConfigHome } from "./helpers.js";
 import {
@@ -156,12 +157,12 @@ const HARNESS_BOTH = [
  * canned answer. */
 function makePickers(answers: {
   model?: (candidates: ModelCandidate[]) => ModelCandidate | null;
-  agent?: (candidates: ModelCandidate[]) => ModelCandidate | null;
+  agent?: (rows: MenuRow[]) => MenuRow | null;
 }) {
   const order: string[] = [];
   const calls: {
     modelCandidates?: ModelCandidate[];
-    agentCandidates?: ModelCandidate[];
+    agentRows?: MenuRow[];
   } = {};
   const pickers: OnboardingPickers = {
     pickModel: async (candidates) => {
@@ -169,10 +170,10 @@ function makePickers(answers: {
       calls.modelCandidates = candidates;
       return answers.model ? answers.model(candidates) : null;
     },
-    pickAgent: async (candidates) => {
+    pickAgent: async (rows) => {
       order.push("harness");
-      calls.agentCandidates = candidates;
-      return answers.agent ? answers.agent(candidates) : null;
+      calls.agentRows = rows;
+      return answers.agent ? answers.agent(rows) : null;
     },
   };
   return { pickers, order, calls };
@@ -215,8 +216,7 @@ test("runOnboarding: fresh run asks the harness first, then the model", async ()
   await inConfigHome(async () => {
     await withTty(true, async () => {
       const { pickers, order, calls } = makePickers({
-        agent: (candidates) =>
-          candidates.find((c) => c.circuitUid === "abacus")!,
+        agent: (rows) => rows.find((r) => r.label === "abacus")!,
         model: (candidates) =>
           candidates.find((c) => c.circuitUid === "c-dsk-flash")!,
       });
@@ -231,7 +231,7 @@ test("runOnboarding: fresh run asks the harness first, then the model", async ()
       assert.deepEqual(order, ["harness", "model"]);
 
       // Both pickers were consulted with real candidate lists.
-      assert.ok(calls.agentCandidates);
+      assert.ok(calls.agentRows);
       assert.ok(calls.modelCandidates);
 
       const config = readConfig();
@@ -245,25 +245,23 @@ test("runOnboarding: fresh run asks the harness first, then the model", async ()
   });
 });
 
-test("runHarnessStep: picker rows carry the installed harnesses, opencode recommended", async () => {
+test("runHarnessStep: menu rows carry the installed harnesses, opencode recommended", async () => {
   await inConfigHome(async () => {
     await withTty(true, async () => {
       const { pickers, calls } = makePickers({
-        agent: (candidates) => candidates.find((c) => c.circuitUid === "opencode")!,
+        agent: (rows) => rows.find((r) => r.label === "opencode")!,
       });
 
       await runHarnessStep({ availableAgents: HARNESS_BOTH, pickers });
 
-      const candidates = calls.agentCandidates!;
-      assert.equal(candidates.length, 2);
+      const rows = calls.agentRows!;
+      assert.equal(rows.length, 2);
       assert.deepEqual(
-        candidates.map((c) => c.circuitUid).sort(),
+        rows.map((r) => r.label).sort(),
         ["abacus", "opencode"],
       );
-      assert.equal(
-        candidates.find((c) => c.circuitUid === "opencode")!.recommended,
-        true,
-      );
+      assert.equal(rows.find((r) => r.label === "opencode")!.badge, "recommended");
+      assert.equal(rows.find((r) => r.label === "abacus")!.badge, undefined);
     });
   });
 });
@@ -276,7 +274,7 @@ test("runHarnessStep: a single installed harness is set without prompting", asyn
       await runHarnessStep({ availableAgents: HARNESS_OPENCODE, pickers });
 
       // No pointless prompt: the picker was never consulted.
-      assert.equal(calls.agentCandidates, undefined);
+      assert.equal(calls.agentRows, undefined);
       const config = readConfig();
       assert.equal(config.default_agent, "opencode");
       assert.equal(readState().onboarded_agent, true);
@@ -291,7 +289,7 @@ test("runHarnessStep: no installed harness sets nothing", async () => {
 
       await runHarnessStep({ availableAgents: [], pickers });
 
-      assert.equal(calls.agentCandidates, undefined);
+      assert.equal(calls.agentRows, undefined);
       assert.equal(readConfig().default_agent, undefined);
       assert.equal(readState().onboarded_agent, undefined);
     });
@@ -339,7 +337,7 @@ test("runOnboarding: cancelling the model pick still runs the harness step", asy
   await inConfigHome(async () => {
     await withTty(true, async () => {
       const { pickers } = makePickers({
-        agent: (candidates) => candidates.find((c) => c.circuitUid === "opencode")!,
+        agent: (rows) => rows.find((r) => r.label === "opencode")!,
         model: () => null,
       });
 
@@ -367,8 +365,7 @@ test("runOnboarding: null catalog skips the model step but sets the harness", as
         loadCatalog: async () => null,
         pickers: {
           pickModel: async () => null, // never asked (asserted via result)
-          pickAgent: async (candidates) =>
-            candidates.find((c) => c.circuitUid === "abacus")!,
+          pickAgent: async (rows) => rows.find((r) => r.label === "abacus")!,
         },
       });
 
@@ -469,8 +466,7 @@ test("runOnboarding: force re-runs completed steps", async () => {
 
     await withTty(true, async () => {
       const { pickers, calls } = makePickers({
-        agent: (candidates) =>
-          candidates.find((c) => c.circuitUid === "abacus")!,
+        agent: (rows) => rows.find((r) => r.label === "abacus")!,
         model: (candidates) =>
           candidates.find((c) => c.circuitUid === "c-dsk-flash")!,
       });
@@ -482,7 +478,7 @@ test("runOnboarding: force re-runs completed steps", async () => {
         pickers,
       });
 
-      assert.ok(calls.agentCandidates); // harness step re-ran
+      assert.ok(calls.agentRows); // harness step re-ran
       assert.ok(calls.modelCandidates); // model step re-ran
       const config = readConfig();
       assert.equal(config.default_agent, "abacus"); // re-picked
@@ -500,8 +496,7 @@ test("runOnboarding: only the incomplete step runs", async () => {
 
     await withTty(true, async () => {
       const { pickers, order, calls } = makePickers({
-        agent: (candidates) =>
-          candidates.find((c) => c.circuitUid === "opencode")!,
+        agent: (rows) => rows.find((r) => r.label === "opencode")!,
       });
 
       await runOnboarding({
@@ -527,8 +522,7 @@ test("runHarnessStep + runModelStep: compose to the same result as runOnboarding
   await inConfigHome(async () => {
     await withTty(true, async () => {
       const answers = {
-        agent: (candidates: ModelCandidate[]) =>
-          candidates.find((c) => c.circuitUid === "abacus")!,
+        agent: (rows: MenuRow[]) => rows.find((r) => r.label === "abacus")!,
         model: (candidates: ModelCandidate[]) =>
           candidates.find((c) => c.circuitUid === "c-dsk-flash")!,
       };

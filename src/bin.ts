@@ -66,12 +66,12 @@ import {
 } from "./project.js";
 import { runHarnessStep, runModelStep, runOnboarding } from "./onboarding.js";
 import {
-  buildAgentCandidates,
   buildModelCandidates,
   fuzzySelect,
   resolveModelQuery,
   type ModelCandidate,
 } from "./ui/picker.js";
+import { promptMenu, type MenuRow } from "./ui/menu.js";
 import { withSpinner } from "./spinner.js";
 import { printBanner, printStepDone } from "./ui/banner.js";
 import { printFootnote, printTable, stripAnsi, type TableColumn } from "./ui/table.js";
@@ -970,11 +970,19 @@ async function pickAgentInteractive(): Promise<string | null> {
   // One installed harness — no pointless prompt.
   if (available.length === 1) return available[0].name;
 
-  const picked = await fuzzySelect(buildAgentCandidates(available, "opencode"), {
-    title: "Pick your default agent",
+  const rows: MenuRow[] = available.map((a) => ({
+    label: a.name,
+    detail: a.description,
+    badge: a.name === "opencode" ? "recommended" : undefined,
+  }));
+  const defaultIndex = Math.max(1, rows.findIndex((r) => r.label === "opencode") + 1);
+  const picked = await promptMenu({
+    title: "No default agent set — pick one",
+    rows,
+    promptLabel: "Agent",
+    defaultIndex,
   });
-  // buildAgentCandidates carries the agent name in circuitUid.
-  return picked?.circuitUid ?? null;
+  return picked?.label ?? null;
 }
 
 // ---------------------------------------------------------------------------
