@@ -565,23 +565,31 @@ function buildRouteUrl(
   return url;
 }
 
-/** OpenAI `GET /models` payload built from the catalog. */
+/**
+ * OpenAI `GET /models` payload: one row per routable family.
+ *
+ * Families are the products xrouter routes (the router picks the
+ * serving circuit, with failover); circuit ids are routing targets,
+ * not products — listing both doubles every family in harness model
+ * pickers that render one row per id (abacus's /model hub) and makes
+ * routers indistinguishable from plain models. Circuit pinning stays
+ * an xrouter concern (`default_circuit`, `-m <circuit model_id>`);
+ * the proxy still accepts circuit ids in the request `model` field.
+ *
+ * A family with no available/enabled circuit is skipped rather than
+ * listed dead.
+ */
 function openAiModelsList(catalog: Catalog): {
   object: "list";
   data: Array<{ id: string; object: "model"; owned_by: string }>;
 } {
   const data: Array<{ id: string; object: "model"; owned_by: string }> = [];
   for (const family of catalog.families) {
+    const routable = family.circuits.some(
+      (c) => c.available && c.enabled && c.adaptor_uid,
+    );
+    if (!routable) continue;
     data.push({ id: family.id, object: "model", owned_by: "modelworks" });
-    for (const circuit of family.circuits) {
-      if (circuit.available && circuit.enabled && circuit.adaptor_uid) {
-        data.push({
-          id: circuit.model_id,
-          object: "model",
-          owned_by: "modelworks",
-        });
-      }
-    }
   }
   return { object: "list", data };
 }
