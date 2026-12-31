@@ -155,62 +155,6 @@
       ]
     },
     {
-      "id": "ling-3.0-flash-fin",
-      "name": "Ling 3.0 Flash Fin",
-      "vendor": "InclusionAI",
-      "description": "Finance-enhanced MoE model optimized for investment workflows, multi-step reasoning, and long-horizon planning. 256K context.",
-      "strategy": "balanced",
-      "meta": {
-        "context": 262144,
-        "output": 32768,
-        "reasoning": true,
-        "tool_call": true,
-        "temperature": true,
-        "modalities": {
-          "input": [
-            "text"
-          ],
-          "output": [
-            "text"
-          ]
-        }
-      },
-      "circuit_versions": [
-        {
-          "circuit_uid": "c-crsnngrrycwyft0mci9johks",
-          "weight": 1
-        }
-      ]
-    },
-    {
-      "id": "ling-3.0-flash-sante",
-      "name": "Ling 3.0 Flash Sante",
-      "vendor": "InclusionAI",
-      "description": "Health and medicine-enhanced MoE model for medical knowledge reasoning, clinical safety, and evidence-based retrieval. 256K context.",
-      "strategy": "balanced",
-      "meta": {
-        "context": 262144,
-        "output": 32768,
-        "reasoning": true,
-        "tool_call": true,
-        "temperature": true,
-        "modalities": {
-          "input": [
-            "text"
-          ],
-          "output": [
-            "text"
-          ]
-        }
-      },
-      "circuit_versions": [
-        {
-          "circuit_uid": "c-cuzzmtlg8mf1l9uszm1kyhxq",
-          "weight": 1
-        }
-      ]
-    },
-    {
       "id": "deepseek-v4-flash-0731",
       "name": "DeepSeek V4 Flash 0731",
       "vendor": "Novita AI",
@@ -722,60 +666,6 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-yiytz0f2usytms21in0p1rfg",
-          "weight": 1
-        }
-      ]
-    },
-    {
-      "id": "ling-3-0-flash",
-      "name": "ling-3-0-flash",
-      "vendor": "LLMSync",
-      "description": "Ling-3.0-flash is a 124B-parameter Mixture-of-Experts model with approximately 5.1B parameters activated per token, designed for token efficiency and production-scale agentic inference within tight latency and cost budgets.",
-      "meta": {
-        "context": 32768,
-        "output": 8192,
-        "reasoning": false,
-        "tool_call": false,
-        "temperature": false,
-        "modalities": {
-          "input": [
-            "text"
-          ],
-          "output": [
-            "text"
-          ]
-        }
-      },
-      "circuit_versions": [
-        {
-          "circuit_uid": "c-bew3e4zezjiihdj9r04b77dw",
-          "weight": 1
-        }
-      ]
-    },
-    {
-      "id": "ling-3-0-flash-vl",
-      "name": "ling-3-0-flash-vl",
-      "vendor": "LLMSync",
-      "description": "InclusionAI's Ling-3.0-flash-VL extends Ling-3.0-flash with native visual perception and advanced visual agent capabilities. It accepts text, image, and video input for multimodal chat.",
-      "meta": {
-        "context": 32768,
-        "output": 8192,
-        "reasoning": false,
-        "tool_call": false,
-        "temperature": false,
-        "modalities": {
-          "input": [
-            "text"
-          ],
-          "output": [
-            "text"
-          ]
-        }
-      },
-      "circuit_versions": [
-        {
-          "circuit_uid": "c-drsoljbjse1cplbo0voqjw9g",
           "weight": 1
         }
       ]
