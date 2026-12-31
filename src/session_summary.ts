@@ -28,6 +28,7 @@ import type { MetricsEvent, RunEvent, MissEvent } from "./metrics.js";
 import type { ContextOptimizerSnapshot } from "./context/index.js";
 import { getWalletTransactions } from "./api.js";
 import type { ApiWalletTransaction } from "./api.js";
+import { renderTableLines, type TableColumn } from "./ui/table.js";
 
 /** One circuit's row in the summary (runs and misses combined). */
 export interface SessionCircuitRow {
@@ -340,13 +341,6 @@ function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
 
-/** Render one padded table row; `pad` aligns every cell but the last. */
-function tableRow(cells: Array<[string, "left" | "right"]>): string {
-  // Caller computes widths and passes pre-padded cells; this helper
-  // strips trailing whitespace for clean piped output.
-  return cells.map(([c]) => c).join("  ").replace(/\s+$/, "");
-}
-
 /**
  * Render the summary as a fixed-width table, or null when empty.
  * Ledger rows are exact; tally-derived cells carry `≈`.
@@ -370,118 +364,78 @@ export function renderSessionSummary(summary: SessionSummary): string {
   }
   lines.push(`[xrouter] session summary — ${headerParts.join(" · ")}`);
 
-  // Table: Circuit | Runs | Tokens in/out | Cost | Avg — with ⇥ widths
-  // computed from the rendered cells themselves (no terminal queries;
-  // piped stderr stays diffable).
-  type Cols = {
-    circuit: string;
-    runs: string;
-    tokens: string;
-    cost: string;
-    avg: string;
-  };
-  const body: Cols[] = summary.circuits.map((row) => {
-    const est = row.estTokens ? "≈" : "";
-    const tokens =
-      row.runs > 0
-        ? `${est}${formatTokens(row.inputTokens)} in / ${est}${formatTokens(row.outputTokens)} out`
-        : "—";
-    return {
-      circuit: row.label,
-      runs:
-        row.runs > 0
-          ? `${row.runs}${row.failoversIn > 0 ? ` (+${row.failoversIn} failover)` : ""}`
-          : "0",
-      tokens,
-      cost:
-        row.runs > 0
-          ? row.credits > 0
-            ? `${row.credits.toFixed(2)} cr`
-            : "—"
-          : "—",
-      avg:
-        row.avgDurationMs !== null
-          ? formatDuration(row.avgDurationMs)
-          : "—",
-    };
-  });
+  if (summary.circuits.length > 0) {
+    // The shared table engine (ui/table.ts) — the same renderer as
+    // `models list` etc., with a totals row under a second separator.
+    const columns: TableColumn[] = [
+      { header: "Circuit", values: summary.circuits.map((r) => r.label) },
+      {
+        header: "Runs",
+        align: "right",
+        values: summary.circuits.map((r) =>
+          r.runs > 0
+            ? `${r.runs}${r.failoversIn > 0 ? ` (+${r.failoversIn} failover)` : ""}`
+            : "0",
+        ),
+      },
+      {
+        header: "Tokens (in/out)",
+        align: "right",
+        values: summary.circuits.map((r) => {
+          if (r.runs === 0) return "—";
+          const est = r.estTokens ? "≈" : "";
+          return `${est}${formatTokens(r.inputTokens)} in / ${est}${formatTokens(r.outputTokens)} out`;
+        }),
+      },
+      {
+        header: "Cost",
+        align: "right",
+        values: summary.circuits.map((r) =>
+          r.runs > 0 && r.credits > 0 ? `${r.credits.toFixed(2)} cr` : "—",
+        ),
+      },
+      {
+        header: "Avg",
+        values: summary.circuits.map((r) =>
+          r.avgDurationMs !== null ? formatDuration(r.avgDurationMs) : "—",
+        ),
+      },
+    ];
 
-  if (body.length > 0) {
-    const header: Cols = {
-      circuit: "Circuit",
-      runs: "Runs",
-      tokens: "Tokens (in/out)",
-      cost: "Cost",
-      avg: "Avg",
-    };
-    const widths = (key: keyof Cols): number =>
-      Math.max(header[key].length, ...body.map((r) => r[key].length));
-    const wCircuit = widths("circuit");
-    const wRuns = widths("runs");
-    const wTokens = widths("tokens");
-    const wCost = widths("cost");
-
-    const pad = (s: string, w: number): string =>
-      s.length >= w ? s : s + " ".repeat(w - s.length);
-    const rpad = (s: string, w: number): string =>
-      s.length >= w ? s : " ".repeat(w - s.length) + s;
-
-    lines.push("");
-    lines.push(
-      tableRow([
-        [pad(header.circuit, wCircuit), "left"],
-        [rpad(header.runs, wRuns), "right"],
-        [rpad(header.tokens, wTokens), "right"],
-        [rpad(header.cost, wCost), "right"],
-        [header.avg, "left"],
-      ]),
-    );
-    lines.push(
-      [wCircuit, wRuns, wTokens, wCost]
-        .map((w) => "─".repeat(w))
-        .join("  "),
-    );
-    for (let i = 0; i < body.length; i += 1) {
-      const row = body[i];
-      const source = summary.circuits[i];
-      lines.push(
-        tableRow([
-          [pad(row.circuit, wCircuit), "left"],
-          [rpad(row.runs, wRuns), "right"],
-          [rpad(row.tokens, wTokens), "right"],
-          [rpad(row.cost, wCost), "right"],
-          [row.avg, "left"],
-        ]),
-      );
-      if (source.runs === 0 && source.misses > 0) {
-        lines.push(
-          `  ${source.misses} ${plural(source.misses, "miss", "misses")} (${source.missReasons.join(", ")})`,
-        );
-      }
-    }
-
-    // Totals.
     const est = summary.estTokens ? "≈" : "";
     const totalsTokens = `${est}${formatTokens(summary.totalInputTokens)} in / ${est}${formatTokens(summary.totalOutputTokens)} out`;
     const totalsCost =
       summary.walletBilledCredits !== null
         ? `${summary.walletBilledCredits.toFixed(3)} cr billed (wallet)`
         : `${summary.totalCredits.toFixed(2)} cr (local ledger)`;
-    lines.push(
-      [wCircuit, wRuns, wTokens, wCost]
-        .map((w) => "─".repeat(w))
-        .join("  "),
-    );
-    const totalsCells: Array<[string, "left" | "right"]> = [
-      [pad("totals", wCircuit), "left"],
-      [rpad(String(summary.runs), wRuns), "right"],
-      [rpad(totalsTokens, wTokens), "right"],
-      [rpad(totalsCost, wCost), "right"],
-    ];
-    if (summary.avgDurationMs !== null) {
-      totalsCells.push([`avg run ${formatDuration(summary.avgDurationMs)}`, "left"]);
+
+    const tableLines = renderTableLines(columns, {
+      termWidth: process.stderr.columns,
+      totalsValues: [
+        "totals",
+        String(summary.runs),
+        totalsTokens,
+        totalsCost,
+        summary.avgDurationMs !== null
+          ? `avg run ${formatDuration(summary.avgDurationMs)}`
+          : null,
+      ],
+    });
+
+    lines.push("");
+    lines.push(tableLines[0]);
+    lines.push(tableLines[1]);
+    // Data rows, with miss annotations zippered under their rows.
+    for (let i = 0; i < summary.circuits.length; i += 1) {
+      lines.push(tableLines[2 + i]);
+      const source = summary.circuits[i];
+      if (source.runs === 0 && source.misses > 0) {
+        lines.push(
+          `  ${source.misses} ${plural(source.misses, "miss", "misses")} (${source.missReasons.join(", ")})`,
+        );
+      }
     }
-    lines.push(tableRow(totalsCells));
+    lines.push(...tableLines.slice(2 + summary.circuits.length));
   }
 
   // The optimizer block — always shown, so the feature stays discoverable.
