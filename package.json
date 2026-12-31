@@ -16,6 +16,7 @@
     "dev": "tsc --watch",
     "test": "node -e \"require('fs').rmSync('dist-test',{recursive:true,force:true})\" && tsc -p tsconfig.test.json && node scripts/copy-optimizer-assets.mjs dist-test && node --test dist-test/test/*.test.js",
     "test:run": "node --test dist-test/test/*.test.js",
+    "check:specs": "node scripts/check-ui-specs.mjs",
     "bench": "node benchmarks/run.mjs"
   },
   "devDependencies": {

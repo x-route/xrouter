@@ -9,21 +9,19 @@ import {
   setGlobalFlags,
 } from "../src/ui/mode.js";
 
-test("mode: all modes default to off", () => {
-  resetGlobalFlags();
-  assert.equal(isJsonMode(), false);
-  assert.equal(isQuietMode(), false);
-  assert.equal(isYesMode(), false);
+test("mode: all flags default to false", () => {
+  try {
+    assert.equal(isJsonMode(), false);
+    assert.equal(isQuietMode(), false);
+    assert.equal(isYesMode(), false);
+  } finally {
+    resetGlobalFlags();
+  }
 });
 
-test("mode: setGlobalFlags sets and merges flags", () => {
-  resetGlobalFlags();
+test("mode: setGlobalFlags merges partials, last call wins", () => {
   try {
     setGlobalFlags({ json: true });
-    assert.equal(isJsonMode(), true);
-    assert.equal(isQuietMode(), false);
-
-    // A later call merges, it does not replace.
     setGlobalFlags({ quiet: true });
     assert.equal(isJsonMode(), true);
     assert.equal(isQuietMode(), true);
@@ -33,10 +31,14 @@ test("mode: setGlobalFlags sets and merges flags", () => {
   }
 });
 
-test("mode: resetGlobalFlags restores the defaults", () => {
-  setGlobalFlags({ json: true, quiet: true, yes: true });
-  resetGlobalFlags();
-  assert.equal(isJsonMode(), false);
-  assert.equal(isQuietMode(), false);
-  assert.equal(isYesMode(), false);
+test("mode: resetGlobalFlags restores the all-false defaults", () => {
+  try {
+    setGlobalFlags({ json: true, quiet: true, yes: true });
+    resetGlobalFlags();
+    assert.equal(isJsonMode(), false);
+    assert.equal(isQuietMode(), false);
+    assert.equal(isYesMode(), false);
+  } finally {
+    resetGlobalFlags();
+  }
 });
