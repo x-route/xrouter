@@ -32,7 +32,7 @@ function makeCircuit(overrides: Partial<CatalogCircuit>): CatalogCircuit {
     adaptor_uid: null,
     declared_countries: [],
     detected_countries: [],
-    zdr_verified: true,
+    zero_data_retention: true,
     name: "unnamed",
     owner_username: "alice",
     description: "",

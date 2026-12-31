@@ -87,11 +87,12 @@ test("suggestCommand: distance within 2 is suggested", () => {
   assert.equal(suggestCommand("agnt", TOP_LEVEL_COMMANDS), "agent");
 });
 
-test("TOP_LEVEL_COMMANDS: the removed context group is gone", () => {
-  // `xrouter context ...` must now hit main()'s unknown-command pre-scan
-  // with a did-you-mean, not fall through to the bare-launch action.
-  assert.equal(TOP_LEVEL_COMMANDS.includes("context"), false);
-  assert.equal(suggestCommand("context", TOP_LEVEL_COMMANDS), null);
+test("TOP_LEVEL_COMMANDS: the context group is present", () => {
+  // The router context optimizer: `xrouter context ...` must resolve as a
+  // known top-level group, and a typo on it still gets a did-you-mean.
+  assert.equal(TOP_LEVEL_COMMANDS.includes("context"), true);
+  assert.equal(suggestCommand("context", TOP_LEVEL_COMMANDS), "context");
+  assert.equal(suggestCommand("cnotext", TOP_LEVEL_COMMANDS), "context");
 });
 
 test("TOP_LEVEL_COMMANDS: includes the metrics command", () => {

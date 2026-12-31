@@ -40,6 +40,7 @@ function emptyConfig(): XrouterConfig {
     routing_strategy: "optimal",
     prefer_zdr: true,
     preferred_country: "any",
+    input_optimizer: "none",
   };
 }
 

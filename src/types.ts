@@ -39,6 +39,12 @@ export type RoutingStrategy =
   | "random"
   | "round-robin";
 
+/** Optional request-body optimization before forwarding to a circuit. */
+export type InputOptimizerName = "none" | "llmtrim";
+
+/** Router context optimizer modes (`none` keeps `input_optimizer` semantics). */
+export type ContextOptimizerName = "none" | "router";
+
 /** Model metadata that belongs to a family rather than a single circuit. */
 export interface ModelMeta {
   context?: number;
@@ -183,6 +189,27 @@ export interface XrouterConfig {
    */
   zdr_only?: boolean;
   /**
+   * Optimize request bodies before they are sent to the selected circuit.
+   * Defaults to `none` (disabled).
+   */
+  input_optimizer?: InputOptimizerName;
+  /**
+   * Router context optimizer: keeps a shadow transcript in the xrouter
+   * config home and splices frozen compact segments back verbatim.
+   * Defaults to `none` (off). When `router`, applies only to OpenAI-shaped
+   * chat bodies; `input_optimizer` is then ignored for those requests.
+   */
+  context_optimizer?: ContextOptimizerName;
+  /**
+   * Circuit UID (or ModelWorks model key) the historian's compaction
+   * calls route to. Required when `context_optimizer` is `router`.
+   */
+  historian_model?: string;
+  /** Tokens always served verbatim by the context optimizer. Default 24000. */
+  context_recency_tokens?: number;
+  /** Uncompacted-token threshold that triggers a historian run. Default 16000. */
+  context_compact_threshold?: number;
+  /**
    * Soft preference: rank zero-data-retention circuits above retaining
    * ones (they stay as failover). Defaults to `true`. Distinct from the
    * hard `zdr_only` guarantee.
@@ -302,6 +329,30 @@ export interface ProxyHandle {
   routedRequests: () => number;
 }
 
+/** Result of running an optimizer over one request body. */
+export interface OptimizedRequest {
+  /** Body to forward upstream (the original when nothing changed). */
+  body: Buffer;
+  inputTokensBefore: number;
+  inputTokensAfter: number;
+  frozenInputTokens: number;
+  /** Names of llmtrim stages that actually changed the request. */
+  appliedStages: string[];
+  /** Whether the body differs from the input. */
+  changed: boolean;
+  /**
+   * The optimizer's request id, when it assigned one — the join key
+   * between the turn log and the upstream timing sidecar.
+   */
+  requestId?: string;
+}
+
+/** A pluggable request-body optimizer. */
+export interface RequestOptimizer {
+  name: string;
+  optimize(body: Buffer): Promise<OptimizedRequest>;
+}
+
 export interface ProxyOptions {
   /** Upstream API base URL, e.g. `https://modelworks.ai`. */
   apiBase: string;
@@ -311,6 +362,14 @@ export interface ProxyOptions {
   refreshToken: () => Promise<boolean>;
   /** Optional model router for `/router/query` requests. */
   router?: ProxyRouter;
+  /** Optional request-body optimizer for circuit/adaptor queries. */
+  optimizer?: RequestOptimizer | null;
+  /**
+   * Optional router context optimizer. Takes precedence over `optimizer`
+   * for chat bodies: when it applies (changed body or reported stage), the
+   * llmtrim optimizer is skipped for that request entirely.
+   */
+  contextOptimizer?: RequestOptimizer | null;
   /**
    * Catalog for answering OpenAI-conventional `GET /models` locally
    * (harnesses with host-only base URLs, e.g. abacus).
@@ -338,6 +397,28 @@ export interface ProxyOptions {
    * event to the metrics ledger after fetching the full record.
    */
   onRunComplete?: (runUid: string, servedIndex: number) => void;
+  /**
+   * Upstream accounting for one adaptor query, fired when the response
+   * stream ends (or immediately for a bodyless response): latency to
+   * first byte, total duration, the run uid, and the optimizer's
+   * request id when a context optimizer ran. Not fired for
+   * non-adaptor requests.
+   */
+  onUpstreamComplete?: (info: UpstreamInfo) => void;
+}
+
+/** Per-request upstream wire metrics delivered by the proxy. */
+export interface UpstreamInfo {
+  /** Wall-clock ms from request start to the first forwarded byte. */
+  ttfbMs: number | null;
+  /** Wall-clock ms from request start to the response stream end. */
+  totalMs: number;
+  /** `x-circuit-run-uid` response header, when the adaptor sent one. */
+  runUid: string | null;
+  /** The optimizer's request id, when a context optimizer ran on this body. */
+  requestId: string | null;
+  /** The HTTP status the upstream returned. */
+  status: number;
 }
 
 // ---------------------------------------------------------------------------
