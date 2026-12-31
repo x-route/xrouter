@@ -28,6 +28,10 @@
         {
           "circuit_uid": "c-vgt9us9lrv4vdbc6egcbs7kn",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-ey65zngag4o0bdnhvhjygrdu",
+          "weight": 1
         }
       ]
     },
@@ -83,6 +87,10 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-vq27ybl3bfxp021fvn83xd6c",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-o2goady9vmk9edl05jvp3rcg",
           "weight": 1
         }
       ]
@@ -226,6 +234,10 @@
         {
           "circuit_uid": "c-iubqxyi88m9bwc3d4mqk5x67",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-mordzwaph7txtvp1tor8s1n9",
+          "weight": 1
         }
       ]
     },
@@ -254,6 +266,10 @@
         {
           "circuit_uid": "c-attvdfqch5utn03uald7zjg7",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-bwk37rht2soap2tk48gemot3",
+          "weight": 1
         }
       ]
     },
@@ -281,6 +297,10 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-rffiia3etn0w23uq5qhv3vuk",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-ohfgkt34hhwzyry7vfhzs7kz",
           "weight": 1
         }
       ]
@@ -670,6 +690,10 @@
         {
           "circuit_uid": "c-rthcmgxel5jnf02qn3kij86t",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-jg6n9dvv7bpmr2ld7c4uwrq6",
+          "weight": 1
         }
       ]
     },
@@ -752,33 +776,6 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-drsoljbjse1cplbo0voqjw9g",
-          "weight": 1
-        }
-      ]
-    },
-    {
-      "id": "ling-3-1-flash-1019",
-      "name": "ling-3-1-flash-1019",
-      "vendor": "LLMSync",
-      "description": "Ling-3.1-Flash is a hybrid reasoning model with a 1M-token context window, featuring 560B total parameters and 25B activated parameters.",
-      "meta": {
-        "context": 32768,
-        "output": 8192,
-        "reasoning": false,
-        "tool_call": false,
-        "temperature": false,
-        "modalities": {
-          "input": [
-            "text"
-          ],
-          "output": [
-            "text"
-          ]
-        }
-      },
-      "circuit_versions": [
-        {
-          "circuit_uid": "c-k23tm6ypmicwalcwfcelp8f7",
           "weight": 1
         }
       ]
@@ -1219,6 +1216,116 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-b6hr4fae8nniaxq2j4ehgr51",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-pro-0423-preview",
+      "name": "DeepSeek V4 Pro 0423 (Preview)",
+      "vendor": "Relace",
+      "description": "DeepSeek V4 Pro 0423 (Preview) is a preview model available through Relace with a 1M-token context window.",
+      "meta": {
+        "context": 1000000,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wrm4o4dwv0a93w2z6r3bsle4",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-pro-0813",
+      "name": "DeepSeek V4 Pro 0813",
+      "vendor": "Relace",
+      "description": "DeepSeek V4 Pro 0813 is a model available through Relace with a 1M-token context window.",
+      "meta": {
+        "context": 1000000,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-qmscpvcs42u12j4hu4l26x7p",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3.1-flash",
+      "name": "Ling 3.1 Flash",
+      "vendor": "Novita AI",
+      "description": "Ling 3.1 Flash is a hybrid reasoning model with a 1M-token context window, featuring 560B total parameters and 25B activated parameters.",
+      "meta": {
+        "context": 1000000,
+        "output": 262144,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k23tm6ypmicwalcwfcelp8f7",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3.3-flash",
+      "name": "Ling 3.3 Flash",
+      "vendor": "Novita AI",
+      "description": "Ling-3.3-flash is a native multimodal model from Baile with a hybrid linear MoE architecture of about 560B total and 25B active parameters, designed for visual comprehension, programming, and tool-invocation agent tasks.",
+      "meta": {
+        "context": 1000000,
+        "output": 262144,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-v8da84n9pzzgjddlethtl5i0",
           "weight": 1
         }
       ]
