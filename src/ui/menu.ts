@@ -66,7 +66,10 @@ export function renderMenu(opts: MenuOptions): string[] {
     let line = `${index}  ${C.bold}${label}${C.reset}${C.dim}${row.detail.padEnd(detailWidth)}${C.reset}`;
     if (badges) {
       const badge = (row.badge ?? "").padStart(badgeWidth + 2);
-      line += `${C.dim}${badge}${C.reset}`;
+      // A "recommended" badge is the one accent a row can carry — green,
+      // not dim, so the default choice is findable at a glance.
+      const badgeColor = row.badge ? C.green : C.dim;
+      line += `${badgeColor}${badge}${C.reset}`;
     }
     lines.push(`${indent}${line}`);
   }
