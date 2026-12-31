@@ -24,7 +24,12 @@ import {
   loadCredentials,
   refreshToken,
 } from "../auth.js";
-import { resolveDefaultModel } from "../catalog.js";
+import {
+  findCatalogCircuit,
+  findCatalogFamily,
+  resolveDefaultModel,
+} from "../catalog.js";
+import { readConfig } from "../project.js";
 import { fetchRunFromApi } from "../history.js";
 import {
   appendMiss,
@@ -152,6 +157,67 @@ async function resolveCallerUsername(creds: Credentials): Promise<string> {
  * and keep the session alive until the child exits. Used by every
  * agent plugin — the harness-specific parts are the target's.
  */
+/**
+ * Default model for the session, with the dead-default re-pick.
+ *
+ * A pinned default that no longer resolves (deprecated circuit, retired
+ * family, removed from the catalog) used to fall back silently to the
+ * manifest family — config kept pointing at a ghost forever. Now:
+ * interactive sessions get a notice + the wizard model picker again;
+ * `--print`/piped sessions get a stderr notice and the documented
+ * fallback. Snapshot tombstone rows make the death date visible
+ * ("deprecated 2026-12-31 02:14").
+ * Spec: api/spec/2026-12-31-xrouter-snapshot.md (WP4 rider).
+ */
+async function resolveLiveDefaultModel(
+  ctx: AgentContext,
+  opts: LaunchOptions,
+): Promise<string> {
+  const resolved = resolveDefaultModel(ctx.config, ctx.catalog);
+  const pinned = ctx.config.default_circuit;
+  // Family pins resolve to the family id itself; a healthy circuit pin
+  // resolves to its model id. Only a *changed* result means fallback.
+  if (!pinned || resolved === pinned) {
+    return resolved;
+  }
+  const circuit = findCatalogCircuit(ctx.catalog, pinned);
+  const family = findCatalogFamily(ctx.catalog, pinned);
+  const pinnedHealthy =
+    family !== null || (circuit !== null && circuit.available && circuit.enabled);
+  if (pinnedHealthy) {
+    return resolved;
+  }
+
+  const when = circuit?.deprecated_at
+    ? ` (deprecated ${circuit.deprecated_at})`
+    : "";
+  const label = circuit?.model_id ?? pinned;
+
+  const interactive = !opts.print &&
+    process.stdin.isTTY === true && process.stdout.isTTY === true;
+  if (!interactive) {
+    process.stderr.write(
+      `[xrouter] Your default model ${label} is no longer available on ` +
+        `ModelWorks${when} — falling back to ${resolved}. ` +
+        "Pick a new one with `xrouter models set`.\n",
+    );
+    return resolved;
+  }
+
+  process.stderr.write(
+    `[xrouter] Your default model ${label} is no longer available on ` +
+      `ModelWorks${when} — please select another one.\n`,
+  );
+  // Dynamic import: onboarding -> registry -> agent plugins -> this module;
+  // a static import would close that cycle.
+  const { runModelStep } = await import("../onboarding.js");
+  await runModelStep({
+    force: true,
+    loadCatalog: async () => ctx.catalog,
+  });
+  return resolveDefaultModel(readConfig(), ctx.catalog);
+}
+
 export async function runAgentSession(
   ctx: AgentContext,
   opts: LaunchOptions,
@@ -371,7 +437,7 @@ export async function runAgentSession(
     name: target.name,
     proxyPort: proxy.port,
     apiBase: ctx.apiBase,
-    defaultModel: resolveDefaultModel(ctx.config, ctx.catalog),
+    defaultModel: await resolveLiveDefaultModel(ctx, opts),
     debug: writeDebug,
   };
 

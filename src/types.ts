@@ -116,6 +116,12 @@ export interface CatalogCircuit {
   version_uid: string;
   /** State of the primary version (e.g. `RUNNING`, `STAGING`). */
   version_state: string;
+  /**
+   * RFC3339; set on DEPRECATED tombstone rows (the snapshot keeps them
+   * ~30 days so a dead pinned default can say *when* it died). Absent
+   * on rows resolved through the legacy per-circuit path.
+   */
+  deprecated_at?: string | null;
   adaptor_uid: string | null;
   /** Whether the circuit/provider retains no request data. */
   zero_data_retention: boolean;

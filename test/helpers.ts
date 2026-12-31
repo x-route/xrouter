@@ -78,7 +78,12 @@ export function mockFetch(
       url: req.url,
       body: init?.body?.toString(),
     });
-    return new Response(bodyText, {
+    // 204/205/304 must carry no body — undici's Response constructor
+    // throws otherwise, which matters for the conditional-GET (ETag/304)
+    // snapshot tests.
+    const nullBodyStatus =
+      res.status === 204 || res.status === 205 || res.status === 304;
+    return new Response(nullBodyStatus ? null : bodyText, {
       status: res.status ?? 200,
       headers: res.headers ?? { "content-type": "application/json" },
     });

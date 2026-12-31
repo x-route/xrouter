@@ -23,6 +23,12 @@ import {
 import { getConfigDir } from "./auth.js";
 import { printErrorNotice } from "./ui/error.js";
 import { loadManifest } from "./manifest.js";
+import {
+  fetchSnapshot,
+  readSnapshotCache,
+  snapshotToCatalog,
+  writeSnapshotCache,
+} from "./snapshot.js";
 import type {
   ApiPricing,
   ApiStats,
@@ -93,10 +99,71 @@ export interface LoadCatalogOptions {
 }
 
 /**
+ * Snapshot rung of the load chain. Returns the merged Catalog on any
+ * snapshot hit (fresh, refetched, or stale-but-recent), or null to fall
+ * through to the legacy resolve. XROUTER_CATALOG_MODE=resolve skips it
+ * entirely (the degraded path stays exercisable forever).
+ */
+async function trySnapshot(
+  manifest: Manifest,
+  apiBase: string,
+  opts: LoadCatalogOptions,
+  now: Date,
+  warn: (message: string) => void,
+): Promise<Catalog | null> {
+  if (process.env.XROUTER_CATALOG_MODE === "resolve") {
+    return null;
+  }
+  const cache = readSnapshotCache(now);
+
+  if (cache.fresh && !opts.refresh) {
+    return snapshotToCatalog(cache.fresh, manifest);
+  }
+
+  let fetchResult: import("./snapshot.js").SnapshotFetch;
+  try {
+    fetchResult = await fetchSnapshot(apiBase, cache.etag);
+  } catch (err) {
+    fetchResult = { kind: "failed", message: (err as Error).message };
+  }
+
+  if (fetchResult.kind === "fetched") {
+    writeSnapshotCache(fetchResult.snapshot, fetchResult.etag, now);
+    return snapshotToCatalog(fetchResult.snapshot, manifest);
+  }
+  if (fetchResult.kind === "not-modified") {
+    // 304: extend the TTL of the snapshot we already hold. The stale read
+    // guarantees a snapshot exists whenever we sent an etag.
+    const held = cache.stale ?? cache.fresh;
+    if (held) {
+      writeSnapshotCache(held, cache.etag, now);
+      return snapshotToCatalog(held, manifest);
+    }
+    return null;
+  }
+  // not-ready (publisher hasn't run) or failed (network/edge) -> the
+  // resolve path is the catalog. A recent stale snapshot beats the
+  // ~890-call fan-out, so serve it with an honest warning first.
+  if (fetchResult.kind === "failed" && cache.stale) {
+    warn(
+      `[xrouter] warning: catalog snapshot fetch failed (${fetchResult.message}) — ` +
+        `serving the snapshot from ${cache.stale.generated_at}.`,
+    );
+    return snapshotToCatalog(cache.stale, manifest);
+  }
+  return null;
+}
+
+/**
  * Load the model catalog, resolving the bundled manifest against the API.
  *
- * Uses the global cache when it matches the API base + manifest and has not
- * expired. Pass `refresh: true` to force re-resolution.
+ * Load chain (spec api/spec/2026-12-31-xrouter-snapshot.md): fresh
+ * snapshot -> stale snapshot (with warning) -> legacy per-circuit resolve
+ * (forced with XROUTER_CATALOG_MODE=resolve) -> stale resolved cache ->
+ * error. The snapshot is one conditional public GET that replaces the
+ * ~890-call fan-out, so it is always preferred when available.
+ *
+ * Pass `refresh: true` to force a re-fetch/re-resolve.
  */
 export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
   const manifest = opts.manifest ?? loadManifest();
@@ -105,6 +172,12 @@ export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
   const apiBase = opts.apiBase.replace(/\/$/, "");
   const warn =
     opts.warn ?? ((message: string) => process.stderr.write(message + "\n"));
+
+  // Rung 0 — the server-side snapshot (no token, no per-circuit calls).
+  const snapshotResult = await trySnapshot(manifest, apiBase, opts, now, warn);
+  if (snapshotResult) {
+    return snapshotResult;
+  }
 
   const cached = readCache();
   if (

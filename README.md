@@ -162,9 +162,16 @@ xrouter --verbose                          Proxy request logging to stderr
 
 ### The catalog
 
-xrouter ships a bundled manifest of model families and their ModelWorks circuits. At launch it resolves each circuit's **primary (RUNNING) version**, public SSE adaptor, pricing, and stats from the ModelWorks API, then caches the result in `~/.config/xrouter/catalog-cache.json` (15 minutes).
+xrouter loads its catalog through a four-step chain (spec: `api/spec/2026-12-31-xrouter-snapshot.md`):
 
-Family metadata (context window, capabilities, description) lives in the manifest. Pricing and latency come from the API, so `xrouter models list` reflects current circuit versions without a xrouter release.
+1. **Snapshot** (`~/.config/xrouter/snapshot.json`) — one conditional `GET /api/xrouter/catalog`, no auth needed. The platform pre-computes the whole catalog hourly in-cluster (`aihub-agents-xrouter-snapshot` CronJob) and serves it with an ETag, so an unchanged hour costs ~100 bytes (HTTP 304) and `models list` triggers zero per-circuit API calls.
+2. **Stale snapshot** — if the fetch fails (e.g. offline), a snapshot fetched in the last 24h is served with a warning.
+3. **Per-circuit resolve** — the bundled manifest resolved live against the API (5 calls per circuit), cached in `~/.config/xrouter/catalog-cache.json` for 15 minutes. Force with `XROUTER_CATALOG_MODE=resolve`.
+4. **Bundled manifest** — offline fallback.
+
+The snapshot carries everything the router needs per circuit (live adaptor, pricing, stats, ZDR verification, deprecation), and the manifest contributes the curated layer: family display names, model metadata, routing defaults, and manual enable/weight flags. Recently deprecated circuits stay in the snapshot for ~30 days as unavailable tombstone rows with a `deprecated_at` date.
+
+If your pinned default model (`xrouter models set <id>`) is no longer available — retired upstream or deprecated — the next session tells you so (with the deprecation date when known) and offers the picker again; `--print`/piped sessions note it on stderr and fall back to the default family.
 
 ### The proxy
 
@@ -328,7 +335,8 @@ Stored globally at `~/.config/xrouter/` (not per-project):
 ~/.config/xrouter/
 ├── client.json          # OAuth client (DCR) — created once
 ├── credentials.json     # access_token, refresh_token, expires_at — chmod 0600
-└── catalog-cache.json   # resolved manifest + pricing/stats
+├── snapshot.json        # server-side catalog snapshot + ETag (primary catalog source)
+└── catalog-cache.json   # per-circuit resolve cache (degraded path; XROUTER_CATALOG_MODE=resolve)
 ```
 
 ### Agents
