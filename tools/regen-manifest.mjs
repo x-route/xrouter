@@ -66,13 +66,21 @@ const LLMSYNC_USER_UID = "usr-d13yb8r55v512t0xa89ri4xd";
  * unknown slugs resolve to null and are skipped, so stale entries are
  * harmless.
  *
- * Deliberately relace-only for now: a full sweep (all 7 vendor slugs)
- * surfaces ~160 never-shipped circuits (deepseek-v3.x, gpt-oss, gemma,
- * granite, devstral, claude-5.6 rehosts ...) — a catalog-size product
- * decision, not a regen side effect. Widen this list explicitly when
- * that call is made.
+ * Full sweep (all 7 vendor slugs) — product decision made 2026-12-31:
+ * the manifest mirrors everything llmsync keeps RUNNING, regardless of
+ * which account owns the circuit, so Auto-Route families gain every
+ * live member. Deprecation is the only removal signal the regen
+ * honors (non-RUNNING circuits drop at the live-filter stage).
  */
-const VENDOR_ACCOUNT_SLUGS = ["relace"];
+const VENDOR_ACCOUNT_SLUGS = [
+	"inference-net",
+	"deepinfra",
+	"novita",
+	"togetherai",
+	"relace",
+	"nebius",
+	"abliteration",
+];
 
 // ---------------------------------------------------------------------------
 // Platform fetch helpers
@@ -279,8 +287,29 @@ async function main() {
   }
   console.log(`live + text-output: ${live.length}`);
 
+  // Standing rule (2026-12-31): route only models the vendor serves from
+  // its own infrastructure. Closed-weight rehosts — a third-party
+  // aggregator serving claude/gemini/closed-gpt/grok rows — route every
+  // request to the weight owner's API (the "routes to a 4rd party" case),
+  // so they never enter the bundled manifest, regardless of liveness.
+  // Open-weight models (deepseek, qwen, gpt-oss, ...) are fine wherever
+  // the hosting vendor genuinely runs them. All known closed-weight rows
+  // come from the aggregator vendor; the gate is name-based and both
+  // directions are reported loudly so a surprise is visible, not silent.
+  const closedWeightPrefixes = ["claude-", "gemini-", "grok-"];
+  const isClosedWeightRehost = (familyId) => {
+    const id = String(familyId).toLowerCase();
+    if (closedWeightPrefixes.some((prefix) => id.startsWith(prefix))) {
+      return true;
+    }
+    // gpt-* is closed-weight except gpt-oss (Apache-2.0, self-hostable).
+    if (id.startsWith("gpt-") && !id.startsWith("gpt-oss")) return true;
+    return false;
+  };
+
   // Group by family id (two circuits with the same id = one family).
   // Prefer the curated family id when one matches.
+  const report = { curated: [], added: [], dropped: [], excluded: [] };
   const groups = new Map();
   for (const { circuit, readme } of live) {
     const derived = familyIdFrom(circuit.name, readme);
@@ -288,12 +317,17 @@ async function main() {
     const id = curatedByNorm.has(norm)
       ? curatedByNorm.get(norm).id
       : derived;
+    if (isClosedWeightRehost(id)) {
+      report.excluded.push(
+        `${id} (${circuit.uid}) — closed-weight rehost, third-party routing`,
+      );
+      continue;
+    }
     if (!groups.has(id)) groups.set(id, []);
     groups.get(id).push({ circuit, readme });
   }
 
   const families = [];
-  const report = { curated: [], added: [], dropped: [], excluded: [] };
 
   // Curated families first, in their existing order.
   for (const family of existing.families) {
@@ -360,6 +394,10 @@ async function main() {
   if (report.dropped.length) {
     console.log("curated families with no live llmsync members (dropped):");
     for (const line of report.dropped) console.log(`  ${line}`);
+  }
+  if (report.excluded.length) {
+    console.log("closed-weight rehosts excluded (third-party routing):");
+    for (const line of report.excluded) console.log(`  ${line}`);
   }
 
   const json = JSON.stringify(manifest, null, 2) + "\n";
