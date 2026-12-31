@@ -18,8 +18,10 @@ import {
   getStats,
   getUsername,
   listAdaptors,
+  HttpError,
 } from "./api.js";
 import { getConfigDir } from "./auth.js";
+import { printErrorNotice } from "./ui/error.js";
 import { loadManifest } from "./manifest.js";
 import type {
   ApiPricing,
@@ -127,18 +129,56 @@ export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
     throw new Error("Not logged in. Run `xrouter auth login` first.");
   }
 
+  const diag = { rateLimited: false };
   const resolved = await resolveCatalog(
     apiBase,
     opts.token,
     manifest,
     hash,
     now,
+    diag,
   );
 
   // If every circuit failed to resolve, prefer stale cache when available.
   const anyAvailable = resolved.families.some((f) =>
     f.circuits.some((c) => c.available),
   );
+  if (!anyAvailable && diag.rateLimited) {
+    // A throttle is "us, not them": name it, say how long it lasts, and
+    // fall back to what we already have. Never rendered as a generic
+    // connectivity problem — the hint differs (wait, don't debug).
+    if (cached && cached.api_base === apiBase) {
+      printErrorNotice({
+        title: "Rate limited",
+        status: 429,
+        detail:
+          "The platform is throttling requests from this connection, so the " +
+          "model list could not be refreshed. Serving the cached catalog " +
+          `from ${cached.generated_at} in the meantime — commands keep working.`,
+        hints: [
+          "Wait a few minutes, then run `xrouter models list --refresh`.",
+          "Light CLI use makes no API calls; only refreshes hit the API.",
+        ],
+      });
+      return cached;
+    }
+    printErrorNotice({
+      title: "Rate limited",
+      status: 429,
+      detail:
+        "The platform is throttling requests from this connection, so the " +
+        "model list could not be fetched and there is no cached catalog to " +
+        "serve. Nothing to route with yet — quit and retry shortly.",
+      hints: [
+        "Wait a few minutes, then run `xrouter models list --refresh`.",
+        "Light CLI use makes no API calls; only refreshes hit the API.",
+      ],
+    });
+    throw new CatalogUnavailableError(
+      "model catalog unavailable — rate limited (HTTP 429)",
+      true,
+    );
+  }
   if (!anyAvailable && cached && cached.api_base === apiBase) {
     warn(
       `[xrouter] warning: catalog refresh resolved no usable circuits — ` +
@@ -152,12 +192,32 @@ export async function loadCatalog(opts: LoadCatalogOptions): Promise<Catalog> {
   return resolved;
 }
 
+/**
+ * Every catalog-dependent entry point (models list/search/describe, the
+ * init wizard, config set default_circuit) failed to resolve a usable
+ * catalog AND we had nothing cached to fall back on — the notice has
+ * already been printed; callers exit non-zero without re-printing it.
+ */
+export class CatalogUnavailableError extends Error {
+  readonly rateLimited: boolean;
+  constructor(message: string, rateLimited: boolean) {
+    super(message);
+    this.name = "CatalogUnavailableError";
+    this.rateLimited = rateLimited;
+  }
+}
+
+interface ResolveDiagnostics {
+  rateLimited: boolean;
+}
+
 async function resolveCatalog(
   apiBase: string,
   token: string,
   manifest: Manifest,
   hash: string,
   now: Date,
+  diag: ResolveDiagnostics,
 ): Promise<Catalog> {
   const usernameCache = new Map<string, Promise<string>>();
 
@@ -229,6 +289,12 @@ async function resolveCatalog(
               error: adaptorUid ? undefined : "no public OPEN_AI_SSE adaptor",
             };
           } catch (err) {
+            // Surface throttles instead of folding them into a generic
+            // "no usable circuits" — a 429 is an "us, not them" signal
+            // and gets its own notice further up.
+            if (err instanceof HttpError && err.status === 429) {
+              diag.rateLimited = true;
+            }
             return {
               circuit_uid: entry.circuit_uid,
               version_uid: "",
@@ -320,6 +386,12 @@ async function withRetry<T>(
       return await fn();
     } catch (err) {
       lastError = err;
+      // A 429 means the platform is throttling this IP — retrying within
+      // the same second is pointless hammering; surface it immediately so
+      // callers can show the rate-limit notice and stop.
+      if (err instanceof HttpError && err.status === 429) {
+        throw err;
+      }
       if (i < attempts - 1) {
         await new Promise((resolve) => setTimeout(resolve, 150 * (i + 1)));
       }
