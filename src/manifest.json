@@ -92,6 +92,10 @@
         {
           "circuit_uid": "c-o2goady9vmk9edl05jvp3rcg",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-to1hwl8qpr5718jqfg4ju0bw",
+          "weight": 1
         }
       ]
     },
@@ -122,6 +126,10 @@
         {
           "circuit_uid": "c-ebl2txg4b3shuqoliwj0zyup",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-ypwjenfkky01uxfgmhfhbw07",
+          "weight": 1
         }
       ]
     },
@@ -150,6 +158,10 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-gy8pnu8ffw9fq465o0kxqyu4",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-x9ef18z5p4ibnvc2l97wr8xv",
           "weight": 1
         }
       ]
@@ -214,6 +226,10 @@
         {
           "circuit_uid": "c-bwk37rht2soap2tk48gemot3",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-oxawpqy031ozoc8np2bewzyk",
+          "weight": 1
         }
       ]
     },
@@ -273,6 +289,10 @@
         {
           "circuit_uid": "c-tg4x9f0ixvfwf2cn6fv1g2sf",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-e554thgo7hw4lyw8jv56og88",
+          "weight": 1
         }
       ]
     },
@@ -300,6 +320,10 @@
         {
           "circuit_uid": "c-c3mhd8rs8zb23ta9ikm0p73s",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-scdvd26wyf9kbbad27co2xb8",
+          "weight": 1
         }
       ]
     },
@@ -326,6 +350,10 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-pw2f357yb3uw03o86u4kw6ey",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-u7fy6476512zj0vg0ruroump",
           "weight": 1
         }
       ]
@@ -495,6 +523,18 @@
         {
           "circuit_uid": "c-kqoullqzain8pyeqjb1k1zzq",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-irebuutj0qu0fgskcu87x85k",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-sr471nm81gf4tcydlnjnf9pb",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-p2uybx0n9dl6wc5pjfe28lv7",
+          "weight": 1
         }
       ]
     },
@@ -521,6 +561,10 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-vimj3aaak2fapgazrm4i5xke",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-i11g19bxepaezhqn4h3h2214",
           "weight": 1
         }
       ]
@@ -637,6 +681,10 @@
         },
         {
           "circuit_uid": "c-jg6n9dvv7bpmr2ld7c4uwrq6",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-pv2fvsnfppqygazvglymb2c5",
           "weight": 1
         }
       ]
@@ -889,6 +937,14 @@
         {
           "circuit_uid": "c-wj1thsb6yuikmqepw44226hn",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-ewznp7pqeh9v7dx4lkv61zm4",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-h10ywnczptbh9ka2ot5zvvuu",
+          "weight": 1
         }
       ]
     },
@@ -1053,6 +1109,10 @@
         {
           "circuit_uid": "c-mq59vjvt25mdmqiir6miyys6",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-dxg65c23v2vupzemkk38ujj1",
+          "weight": 1
         }
       ]
     },
@@ -1161,6 +1221,10 @@
         {
           "circuit_uid": "c-qmscpvcs42u12j4hu4l26x7p",
           "weight": 1
+        },
+        {
+          "circuit_uid": "c-tjm0gj743l6dovdlswu9imay",
+          "weight": 1
         }
       ]
     },
@@ -1187,6 +1251,10 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-k23tm6ypmicwalcwfcelp8f7",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-jmb26k5d1pvdokuqu0ewgcsh",
           "weight": 1
         }
       ]
@@ -1216,6 +1284,2944 @@
       "circuit_versions": [
         {
           "circuit_uid": "c-v8da84n9pzzgjddlethtl5i0",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-rsdnolpn79m6lm5kqq002d0o",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "abliterated-model",
+      "name": "abliterated-model",
+      "vendor": "Abliteration",
+      "description": "Abliterated Model — an abliteration model served per-token via the Abliteration API with text and image input.",
+      "meta": {
+        "context": 262144,
+        "output": 262134,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-s12q4dl0mo7sr5cpkrglpyzn",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "abliterated-model-large-flash",
+      "name": "abliterated-model-large-flash",
+      "vendor": "Abliteration",
+      "description": "Abliterated Large Flash (DeepSeek V4.1-Flash-1017) — an Abliteration serving of DeepSeek V4.1-Flash-1017 with a per-token OpenAI-compatible API.",
+      "meta": {
+        "context": 1048576,
+        "output": 262144,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-jil8gbf7jss189n5gzmvtajy",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "abliterated-model-large-flash-v2",
+      "name": "abliterated-model-large-flash-v2",
+      "vendor": "Abliteration",
+      "description": "Abliterated Large Flash v2 (DeepSeek V4.1-Flash-1214) — an Abliteration serving of DeepSeek V4.1-Flash-1214 with a per-token OpenAI-compatible API (text and image input).",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-urx903h5n1eb0e2fpgpbtvx9",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "abliterated-model-large-v2",
+      "name": "abliterated-model-large-v2",
+      "vendor": "Abliteration",
+      "description": "Abliterated Large v2 (GLM-5.3) — an Abliteration serving of GLM-5.3 with a per-token OpenAI-compatible API.",
+      "meta": {
+        "context": 1000000,
+        "output": 999990,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-topjh55lje384sbjmzjv9wg5",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "arlen-1",
+      "name": "arlen-1",
+      "vendor": "Abliteration",
+      "description": "arlen-1 — an abliteration model served per-token via the Abliteration API with text and image input.",
+      "meta": {
+        "context": 1048576,
+        "output": 1048576,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-hplhlus0mv0fbov0pni8gzny",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "codegemma-7b-it",
+      "name": "codegemma-7b-it",
+      "vendor": "DeepInfra",
+      "description": "CodeGemma is a collection of lightweight open code models built on top of Gemma. The 7B instruction-tuned variant supports code chat and instruction following.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k34cf7kl90xvyiiyrxbjty5e",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-r1-distill-qwen-32b",
+      "name": "DeepSeek-R1-Distill-Qwen-32B",
+      "vendor": "DeepInfra",
+      "description": "Distilled reasoning model built on Qwen 2.5 32B using outputs from DeepSeek R1, outperforming o1-mini on several benchmarks including AIME 2024 and MATH-500.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-udnd2odu00oqqygqv450atrp",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-r1-turbo",
+      "name": "DeepSeek-R1-Turbo",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-R1-Turbo is a Turbo variant of DeepSeek-R1, a reasoning model that incorporates cold-start data before reinforcement learning. It achieves performance comparable to OpenAI-o1 across math, code, and reasoning tasks.",
+      "meta": {
+        "context": 40960,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-zx7yk6ejedewxgx3w0oralel",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v3",
+      "name": "DeepSeek-V3",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-V3 is a 671B-parameter Mixture-of-Experts model with 37B active parameters per token, using Multi-head Latent Attention and DeepSeekMoE for efficient inference.",
+      "meta": {
+        "context": 163840,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-hvqqs0m6llqaph040wlutm5e",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v3-0324",
+      "name": "DeepSeek-V3-0324",
+      "vendor": "DeepInfra",
+      "description": "Improved iteration of DeepSeek-V3, a 671B-parameter Mixture-of-Experts model with 37B active parameters per token.",
+      "meta": {
+        "context": 163840,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-sqn1xatocfg0b5uiywt2gp23",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v3-0324-turbo",
+      "name": "DeepSeek-V3-0324-Turbo",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-V3-0324-Turbo is a model with 32K-token context. It supports tool calling. It accepts text input and produces text output.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-gteemusol4hgpe5d6ruwh8aa",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v3.1",
+      "name": "DeepSeek-V3.1",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-V3.1 is post-trained on top of DeepSeek-V3.1-Base, which extends the original V3 base checkpoint through a two-phase long-context extension. It supports thinking and non-thinking modes, tool use, and reasoning.",
+      "meta": {
+        "context": 163840,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-zaoqipsnjdzhx0pfn6hrxawk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v3.1-terminus",
+      "name": "DeepSeek-V3.1-Terminus",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-V3.1 Terminus is an update to DeepSeek V3.1 that maintains the model's original capabilities while addressing reported language consistency and agent issues, improving coding and search-agent performance. It is a 671B-parameter hybrid reasoning model with 37B active parameters that supports both thinking and non-thinking modes, with reasoning controllable via a reasoning enabled boolean.",
+      "meta": {
+        "context": 163840,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ryqijqu4fcws2rlx5e090ekp",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v3.2-exp",
+      "name": "DeepSeek-V3.2-Exp",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-V3.2-Exp is an intermediate experimental step toward the next DeepSeek architecture. It introduces DeepSeek Sparse Attention for efficient long-context training and inference.",
+      "meta": {
+        "context": 163840,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k13w243rpbieekd9b00jmyqb",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4-flash-vision-exp",
+      "name": "DeepSeek-V4-Flash-Vision-Exp",
+      "vendor": "DeepInfra",
+      "description": "DeepSeek-V4-Flash-Vision-Exp is DeepSeek's experimental multimodal model in the V4-Flash family, adding visual understanding to the V4-Flash architecture. It serves a 1M-token context window and supports image input with visual grounding, tool calling, structured/JSON output, and configurable reasoning effort.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-hm29mv3q4v2n6ipktf01730f",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017-fast",
+      "name": "DeepSeek V4.1 Flash 1017 fast",
+      "vendor": "Nebius",
+      "description": "DeepSeek’s multimodal Flash model for reasoning, coding and tool-driven workflows, with text and image input and text output.",
+      "meta": {
+        "context": 1073152,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-f6bsrgkql6fhiar94ynegq2u",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "devstral-small-2505",
+      "name": "Devstral-Small-2505",
+      "vendor": "DeepInfra",
+      "description": "Devstral is an agentic LLM for software engineering tasks. It excels at using tools to explore codebases, editing multiple files, and powering software engineering agents.",
+      "meta": {
+        "context": 128000,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-lfll0f41qvvbppkyovyv1eax",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "devstral-small-2507",
+      "name": "Devstral-Small-2507",
+      "vendor": "DeepInfra",
+      "description": "Devstral is an agentic LLM from Mistral built for software engineering tasks, using tools to explore codebases, edit multiple files and power coding agents.",
+      "meta": {
+        "context": 128000,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ak73e2yj6ct1sc7jdcuh5fbl",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-1.1-7b-it",
+      "name": "gemma-1.1-7b-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 1.1 7B (IT) is an open-source Google model, an update over the original instruction-tuned Gemma release trained with a novel RLHF method for gains in quality, coding, factuality and multi-turn conversation.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-q35rlbu33d76jb4y75ti0ugd",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-2-27b-it",
+      "name": "gemma-2-27b-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 2 27B is a lightweight open model from Google that delivers strong performance for its size class.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-tekl4bf6ve9qurklns48pzf9",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-2-9b-it",
+      "name": "gemma-2-9b-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 2 9B is a lightweight open model from Google that delivers class-leading performance for its size category.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-xene40bby33vt6edgl17lhiz",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3-12b-it",
+      "name": "gemma-3-12b-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 3 12B instruction-tuned open model from Google with vision-language input, text output, 128k context and support for over 140 languages plus function calling.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-esrpiylkoxsitkpgtdbxnnvh",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3-27b-it",
+      "name": "gemma-3-27b-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 3 27B instruction-tuned open model from Google with vision-language input, text output, 128k context, 140+ language support and function calling.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-rdefoys5p7d1s0ivd22ilxli",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-3-4b-it",
+      "name": "gemma-3-4b-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 3 4B instruction-tuned open model from Google with vision-language input, text output, 128k context and support for over 140 languages plus function calling.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-jiefxvqvkgnadd0mbg6smma0",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-e4b-it",
+      "name": "gemma-4-E4B-it",
+      "vendor": "DeepInfra",
+      "description": "Gemma 4 E4B IT is a compact instruction-tuned model from Google DeepMind's Gemma 4 family, with reasoning and tool-use support.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k13zx978tplrul5b8zr04f4m",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-4.5",
+      "name": "GLM-4.5",
+      "vendor": "DeepInfra",
+      "description": "Z.ai's GLM-4.5 is a 355-billion-parameter foundation model with 32 billion active parameters, designed for intelligent agents. It unifies reasoning, coding, and intelligent agent capabilities for complex agent applications.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-d33lsxevzt12w01e89hyeqe7",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "glm-4.6v",
+      "name": "GLM-4.6V",
+      "vendor": "DeepInfra",
+      "description": "GLM-4.6V is part of the GLM-V family of multimodal reasoning models described in the GLM-4.1V-Thinking and GLM-4.5V paper on versatile multimodal reasoning with scalable reinforcement learning.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ikoku0iuh7l6nf97ooxdro1s",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss-120b",
+      "name": "gpt-oss-120b",
+      "vendor": "DeepInfra",
+      "description": "gpt-oss-120b is an open-weight 117B-parameter Mixture-of-Experts language model from OpenAI for high-reasoning, agentic, and general-purpose production use. It supports configurable reasoning depth, chain-of-thought access, and native tool use.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-fyhnod7oapn5qnfkuyv3u5qx",
+          "weight": 1
+        },
+        {
+          "circuit_uid": "c-q35oaiw25r9mivf7vjb2chwb",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss-120b-turbo",
+      "name": "gpt-oss-120b-Turbo",
+      "vendor": "DeepInfra",
+      "description": "B200-accelerated deployment of OpenAI's open-weight 117B-parameter gpt-oss-120b Mixture-of-Experts model, built for high-reasoning, agentic and general production use with configurable reasoning depth and native tool use.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-h11ol292d6lux20d75tz98vp",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "gpt-oss-20b",
+      "name": "gpt-oss-20b",
+      "vendor": "DeepInfra",
+      "description": "gpt-oss-20b is an open-weight 21B-parameter Mixture-of-Experts model from OpenAI with 3.6B active parameters, released under the Apache 2.0 license. It is optimized for lower-latency inference and supports reasoning level configuration, fine-tuning, and agentic capabilities.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-nlh3nyq5fcnnsxw7xh3lp6nm",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "granite-4.2-30b",
+      "name": "granite-4.2-30b",
+      "vendor": "DeepInfra",
+      "description": "Flagship reasoning model in IBM's Granite 4.2 family, using built-in chain-of-thought with full thinking, non-thinking and low-effort modes to trade depth against latency per query.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-b2upvnri3bc63jlftmdmpwp2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "granite-4.2-3b",
+      "name": "granite-4.2-3b",
+      "vendor": "DeepInfra",
+      "description": "Compact reasoning model in the Granite 4.2 family that still delivers strong performance on reasoning-intensive tasks via built-in chain-of-thought. Supports full thinking, non-thinking and low-effort modes per query.",
+      "meta": {
+        "context": 131072,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k36jq43qv6t7huxi6kgbtto8",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "granite-4.2-8b",
+      "name": "granite-4.2-8b",
+      "vendor": "DeepInfra",
+      "description": "Mid-size reasoning model in the Granite 4.2 family, delivering strong performance on reasoning-intensive tasks via built-in chain-of-thought. Supports full thinking, non-thinking and low-effort modes per query.",
+      "meta": {
+        "context": 131072,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-u10jmzasqemujvbe7i9a1nlg",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "hy4-preview",
+      "name": "Hy4-preview",
+      "vendor": "DeepInfra",
+      "description": "Hy4 preview is Tencent's 770B-parameter MoE flagship with 49B active parameters and a 1M-token context window. It uses Gated DeepSeek Sparse Attention with IndexCache and is post-trained for software engineering, office, data analysis and research.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-h13d76a5t4klnmzqz32s2cl1",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "hy4.1-flash",
+      "name": "Hy4.1-flash",
+      "vendor": "DeepInfra",
+      "description": "Hy4.1 flash is the Tencent Hy Team's most cost-effective model: it reads text and images, calls tools, and takes up to 1M tokens of context. Compared with Hy4 flash, it is stronger at slides, documents, spreadsheets, frontend generation from a single prompt, and computer use.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-tnpc68oe0dlwvmnpg7y06jge",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "inkling",
+      "name": "Inkling",
+      "vendor": "DeepInfra",
+      "description": "General-purpose multimodal model that accepts text, image and audio inputs and generates text outputs.",
+      "meta": {
+        "context": 524288,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "audio"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-t125yb8hjzjyykjgzzsr327v",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "inkling-2-small",
+      "name": "Inkling-2-Small",
+      "vendor": "Nebius",
+      "description": "Thinking Machines Lab's multimodal model. It accepts text and images and generates text, with a 1M-token context window and 594B total parameters.",
+      "meta": {
+        "context": 1073152,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wfd4um479bmbbimbccqknnd4",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "inkling-small",
+      "name": "Inkling-Small",
+      "vendor": "DeepInfra",
+      "description": "Inkling-Small is Thinking Machines' 276B-parameter MoE with 12B active parameters, trained on NVIDIA GB300 NVL72 systems. It features native reasoning over audio and images with variable thinking effort.",
+      "meta": {
+        "context": 524288,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "audio"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wy3rvzgq1wjybmgwkzkaumvo",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2-instruct",
+      "name": "Kimi-K2-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Kimi K2 is a 1T-parameter Mixture-of-Experts model from Moonshot AI (32B active per pass) optimized for agentic capabilities including tool use, reasoning and code synthesis.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-s96mq7dlqmw0szqvb5wpihro",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2-instruct-0905",
+      "name": "Kimi-K2-Instruct-0905",
+      "vendor": "DeepInfra",
+      "description": "Kimi K2 0905 is the September update of Moonshot AI's Kimi K2, a 1T-parameter Mixture-of-Experts model with 32B active parameters and 256K context. It improves agentic and frontend coding and supports advanced tool use.",
+      "meta": {
+        "context": 262144,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-z12bd7y3z1mtfvwxppxcjbrw",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2-thinking",
+      "name": "Kimi-K2-Thinking",
+      "vendor": "DeepInfra",
+      "description": "Kimi K2 Thinking is the most capable version of MoonshotAI's open-source thinking model. It is designed for reasoning-heavy and agentic tasks.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-d9swuaejjoqkqwxy5yv6yn4y",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "kimi-k2.7-code",
+      "name": "Kimi-K2.7-Code",
+      "vendor": "DeepInfra",
+      "description": "Moonshot AI coding-focused agentic model built on Kimi K2.6 with improved long-horizon software engineering and token efficiency.",
+      "meta": {
+        "context": 262144,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-jdpqcshul68ivmo6pjmijz3m",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "l3-70b-euryale-v2.1",
+      "name": "L3-70B-Euryale-v2.1",
+      "vendor": "DeepInfra",
+      "description": "L3-70B-Euryale-v2.1 is a creative roleplay-focused Llama 3 70B fine-tune from Sao10K.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-tx77rzlblsygu3dgax9in326",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "l3.3-70b-euryale-v2.3",
+      "name": "L3.3-70B-Euryale-v2.3",
+      "vendor": "DeepInfra",
+      "description": "L3.3-70B-Euryale-v2.3 is a Sao10K Llama 3.3 70B-derived model focused on creative roleplay and character-driven prose.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-b7tbmk6gdk8woegjchlq5bn4",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3.0-flash",
+      "name": "Ling-3.0-flash",
+      "vendor": "DeepInfra",
+      "description": "inclusionAI model prioritizing token efficiency and agentic inference at production scale, stretching what developers can achieve within limited token, latency and serving-cost budgets.",
+      "meta": {
+        "context": 131072,
+        "output": 131072,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-duagj0g1d0dqnyepok19xydq",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3.0-flash-fin",
+      "name": "Ling-3.0-flash-Fin",
+      "vendor": "DeepInfra",
+      "description": "Ling-3.0-flash-Fin is Ant Group's first finance-enhanced Ling model, extending Ling-3.0-flash with continued training on financial data. It targets financial reasoning and agentic tasks.",
+      "meta": {
+        "context": 262144,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-f12lfet531h5j0dwlp2bzzmf",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "ling-3.0-flash-vl",
+      "name": "Ling-3.0-flash-VL",
+      "vendor": "DeepInfra",
+      "description": "Ling-3.0-flash-VL is inclusionAI's multimodal version of Ling-3.0-flash with 124B total and about 5.5B active parameters. It targets multimodal agentic workflows, long-context understanding and multi-step reasoning with native text, image and video input.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-r124k3rflt1v136w9hxcq4tk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-2-13b-chat-hf",
+      "name": "Llama-2-13b-chat-hf",
+      "vendor": "DeepInfra",
+      "description": "Meta Llama 2 13B chat-optimized instruction-tuned text model.",
+      "meta": {
+        "context": 32768,
+        "output": 4096,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ickhk6d92nltrr0own02a1dz",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.1-nemotron-70b-instruct",
+      "name": "Llama-3.1-Nemotron-70B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Llama-3.1-Nemotron-70B-Instruct is an NVIDIA-customized Llama 3.1 model designed to improve the helpfulness of generated responses.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-q4gi857nhzlyldozy92jz9ag",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.2-11b-vision-instruct",
+      "name": "Llama-3.2-11B-Vision-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Llama 3.2 11B Vision Instruct is a multimodal model combining visual and textual understanding for image captioning and visual question answering.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-nwpyok9iv0g97zctjldpclzw",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.2-1b-instruct",
+      "name": "Llama-3.2-1B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Llama 3.2 1B Instruct is the smallest multilingual instruction-tuned text model in Meta's Llama 3.2 collection.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-miv3fitl3w7mhoj89y1lp4ls",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.2-3b-instruct",
+      "name": "Llama-3.2-3B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Llama 3.2 3B Instruct is a small multilingual instruction-tuned text model from Meta's Llama 3.2 collection.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-w4sx56ih8y5kl901iw7brs3o",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.2-90b-vision-instruct",
+      "name": "Llama-3.2-90B-Vision-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Llama 3.2 90B Vision Instruct is Meta's largest multimodal model of that generation, built for image captioning, visual question answering and image-text comprehension.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-h13fq0qs6kn4sdcyxnwd38bw",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.3-70b-instruct",
+      "name": "Llama-3.3-70B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Llama 3.3 70B Instruct is a multilingual, instruction-tuned model trained on 15 trillion tokens and tuned for helpful, safe conversational dialogue.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-c8mvlekk6vlvbqzeygn5qs5q",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.3-70b-instruct-turbo",
+      "name": "Llama-3.3-70B-Instruct-Turbo",
+      "vendor": "DeepInfra",
+      "description": "An FP8-quantized, latency-optimized deployment of Llama 3.3 70B Instruct, keeping strong multilingual instruction-following and conversation quality at higher throughput.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-w3ilmwrsribhppvcg8w41l57",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-3.3-nemotron-super-49b-v1.5",
+      "name": "Llama-3.3-Nemotron-Super-49B-v1.5",
+      "vendor": "DeepInfra",
+      "description": "Llama-3.3-Nemotron-Super-49B-v1.5 is an NVIDIA model derived from Meta's Llama-3.3-70B-Instruct via a Neural Architecture Search (NAS) approach, optimized for reasoning, conversational interactions, RAG, and tool calling while significantly reducing memory requirements.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-p63yhw68g6ucfcl006bn5gm9",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-4-maverick-17b-128e-instruct-fp8",
+      "name": "llama-4-maverick-17b-128e-instruct-fp8",
+      "vendor": "LLMSync",
+      "description": "FP8-quantized natively multimodal Llama 4 Maverick Mixture-of-Experts model (17B parameters, 128 experts) for text and image understanding with a very large context window.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wpjzlto9spoo6xzkilw9emdf",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-4-maverick-17b-128e-instruct-turbo",
+      "name": "Llama-4-Maverick-17B-128E-Instruct-Turbo",
+      "vendor": "DeepInfra",
+      "description": "Llama 4 Maverick is a natively multimodal MoE model with 17B active parameters and 128 experts. It is designed for text and image understanding with industry-leading performance.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-kfg6ujjmwynwp89clj8t5iyd",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-4-scout-17b-16e-instruct",
+      "name": "llama-4-scout-17b-16e-instruct",
+      "vendor": "LLMSync",
+      "description": "Llama 4 Scout is a natively multimodal mixture-of-experts model with 17B active parameters and 16 experts, offering long context and text plus image understanding.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-s8f1jjoww7io8sspuwyise5d",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-guard-3-8b",
+      "name": "Llama-Guard-3-8B",
+      "vendor": "DeepInfra",
+      "description": "Llama Guard 3 is a Llama-3.1-8B pretrained model fine-tuned for content safety classification. It classifies LLM inputs and responses and lists violated content categories when unsafe.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ze10tp4hi5h76dj56owy0afa",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "llama-guard-4-12b",
+      "name": "Llama-Guard-4-12B",
+      "vendor": "DeepInfra",
+      "description": "Natively multimodal 12B safety classifier pruned from Llama 4 Scout and fine-tuned to label prompts and responses as safe or unsafe, listing violated content categories.",
+      "meta": {
+        "context": 163840,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-estt8fd4w7goteq9n0kz334i",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "lzlv_70b_fp16_hf",
+      "name": "lzlv_70b_fp16_hf",
+      "vendor": "DeepInfra",
+      "description": "A multi-model merge of several LLaMA2 70B finetunes in the Mythomax/MLewd_13B style, built for roleplaying and creative writing that combines creativity with intelligence.",
+      "meta": {
+        "context": 4096,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-lskikgmd75ertm8y835p855f",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3-70b-instruct",
+      "name": "Meta-Llama-3-70B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Meta-Llama-3-70B-Instruct is the 70B-parameter instruction-tuned member of Meta's Llama 3 family of pretrained and instruction-tuned generative text models.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-zf77cb6r199tky9ssamj6lrt",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3-8b-instruct",
+      "name": "Meta-Llama-3-8B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Meta-Llama-3-8B-Instruct is the 8B-parameter instruction-tuned member of Meta's Llama 3 family of pretrained and instruction-tuned generative text models.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-kv76531ix0oz5bjmditwfpij",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3.1-405b-instruct",
+      "name": "Meta-Llama-3.1-405B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Instruction-tuned 405B-parameter member of the Meta Llama 3.1 family of generative text models. Meta describes the family as pretrained and instruction-tuned models released in 8B, 70B and 405B sizes.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-pv6ed090uq7c5zqfswj7lvsh",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3.1-70b-instruct",
+      "name": "Meta-Llama-3.1-70B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Instruction-tuned 70B-parameter member of the Meta Llama 3.1 family of generative text models. Meta describes the family as pretrained and instruction-tuned models released in 8B, 70B and 405B sizes.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wwytw96mj300adgb3w74c6ff",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3.1-70b-instruct-turbo",
+      "name": "Meta-Llama-3.1-70B-Instruct-Turbo",
+      "vendor": "DeepInfra",
+      "description": "Meta Llama 3.1 70B Instruct Turbo is an FP8-optimized instruction-tuned generative text model from the Llama 3.1 family.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-y9ewzbryf4eypmdf45srjkpo",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3.1-8b-instruct",
+      "name": "Meta-Llama-3.1-8B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Meta Llama 3.1 8B Instruct is a Llama 3.1 instruction-tuned generative text model. It targets general text generation and tool use.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-hbmj0dp51l5mkiplomn79kxn",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "meta-llama-3.1-8b-instruct-turbo",
+      "name": "Meta-Llama-3.1-8B-Instruct-Turbo",
+      "vendor": "DeepInfra",
+      "description": "An FP8-accelerated deployment of the 8B Llama 3.1 instruction-tuned model, offering faster inference for general chat, tool use and structured outputs.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-gm8ynl4smtqa487w23m0ev6r",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "minicpm-llama3-v-2_5",
+      "name": "MiniCPM-Llama3-V-2_5",
+      "vendor": "DeepInfra",
+      "description": "MiniCPM-Llama3-V-2_5 is a multimodal vision-language model that accepts image and text input and returns text. The provider catalog tags it as multimodal and serves it with an 8192-token context limit.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-t1y257eiv5ygezgqwa5l1cdk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-7b-instruct-v0.1",
+      "name": "Mistral-7B-Instruct-v0.1",
+      "vendor": "DeepInfra",
+      "description": "Mistral 7B instruction-tuned model fine-tuned on publicly available conversation datasets.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-f12y84eidpugdbljxaevz3j2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-7b-instruct-v0.2",
+      "name": "Mistral-7B-Instruct-v0.2",
+      "vendor": "DeepInfra",
+      "description": "Mistral-7B-Instruct-v0.2 is an instruction fine-tuned version of the Mistral-7B-v0.2 generative text model, tuned on a variety of publicly available conversation datasets.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-d4zretn1iq46vlhbql9087dj",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-7b-instruct-v0.3",
+      "name": "Mistral-7B-Instruct-v0.3",
+      "vendor": "DeepInfra",
+      "description": "Mistral 7B Instruct v0.3 is an instruction-tuned iteration of Mistral 7B with a larger vocabulary, a newer tokenizer and function calling support.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-tpobjuyi9dapfe1z6v39xjhx",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-nemo-instruct-2407",
+      "name": "Mistral-Nemo-Instruct-2407",
+      "vendor": "DeepInfra",
+      "description": "Mistral NeMo is a 12B instruction-tuned model trained jointly by Mistral AI and NVIDIA that outperforms other models of similar or smaller size.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-y4su1ef9qlkf9tdpjwsnxzlx",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-small-24b-instruct-2501",
+      "name": "Mistral-Small-24B-Instruct-2501",
+      "vendor": "DeepInfra",
+      "description": "Mistral Small 3 is a 24B-parameter Apache 2.0 language model optimized for low-latency tasks, scoring 81% on MMLU while running roughly three times faster than comparable larger models.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ghkm8er9l5cgryzvxs43sgle",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-small-3.1-24b-instruct-2503",
+      "name": "Mistral-Small-3.1-24B-Instruct-2503",
+      "vendor": "DeepInfra",
+      "description": "Mistral Small 3.1 (2503) is a 24B-parameter instruction-tuned model that adds state-of-the-art vision understanding and extends context up to 128K tokens while maintaining top-tier text performance.",
+      "meta": {
+        "context": 128000,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-rr3pdujkv2gqe9kshmi82ik6",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mistral-small-3.2-24b-instruct-2506",
+      "name": "Mistral-Small-3.2-24B-Instruct-2506",
+      "vendor": "DeepInfra",
+      "description": "Drop-in upgrade over Mistral Small 3.1 with better instruction following, fewer infinite-generation errors and a more robust function-calling interface, plus vision input support.",
+      "meta": {
+        "context": 128000,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-p9y7evugkvtgxmo78xxekn3l",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mixtral-8x22b-instruct-v0.1",
+      "name": "Mixtral-8x22B-Instruct-v0.1",
+      "vendor": "DeepInfra",
+      "description": "Mixtral-8x22B-Instruct-v0.1 is the instruction fine-tuned version of Mixtral-8x22B, a mixture-of-experts LLM from Mistral AI. It uses 8 experts of 22B parameters and selects 2 experts during inference.",
+      "meta": {
+        "context": 65536,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-p75zaysuyt6l9xm6lamnk1e6",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "mixtral-8x7b-instruct-v0.1",
+      "name": "Mixtral-8x7B-Instruct-v0.1",
+      "vendor": "DeepInfra",
+      "description": "Mixtral 8x7B Instruct is a sparse mixture-of-experts model from Mistral AI that outperforms Llama 2 70B on most benchmarks.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-r2h7p42wane1tl9kp9kkey2w",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "muse-glimmer-30b",
+      "name": "Muse-Glimmer-30B",
+      "vendor": "DeepInfra",
+      "description": "Muse Glimmer is Meta's 30B multimodal agentic model distilled from Muse Spark. It combines reasoning, tool use and failure recovery in a model that can run locally on consumer hardware.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-yrddp4uf21tcpe3ldu8ceudr",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "muse-spark-open",
+      "name": "Muse Spark Open",
+      "vendor": "Nebius",
+      "description": "Meta’s 816B-parameter mixture-of-experts model for coding and agentic workflows, with about 42B active parameters, image and video input, reasoning and tool use.",
+      "meta": {
+        "context": 1073152,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-m3bsnfv2dwlr2kuadtyrbye2",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3-nano-30b-a3b",
+      "name": "Nemotron-3-Nano-30B-A3B",
+      "vendor": "DeepInfra",
+      "description": "NVIDIA Nemotron 3 Nano is an open small reasoning model using a hybrid Mixture-of-Experts and Mamba-Transformer architecture, optimized for fast, cost-efficient inference in agentic and production workloads. It targets multi-step reasoning with high token throughput and stable latency.",
+      "meta": {
+        "context": 262144,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-v11igrs7z3jj7wbceo2fjzz0",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3.5-lightning",
+      "name": "Nemotron-3.5-Lightning",
+      "vendor": "Nebius",
+      "description": "NVIDIA's 30B-parameter hybrid MoE model with 3B active parameters per token, designed for efficient agentic reasoning, tool use, coding, and long-context workflows.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-bus16hiep07rsse02orvxsng",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nemotron-3.5-super-vl",
+      "name": "Nemotron 3.5 Super VL",
+      "vendor": "Nebius",
+      "description": "NVIDIA's multimodal model for visual understanding, coding, reasoning, and tool use. It processes text, images, and video to generate text responses.",
+      "meta": {
+        "context": 1048576,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k2qzmfcrmf31wc68847nksbf",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nemotron-4-340b-instruct",
+      "name": "Nemotron-4-340B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Nemotron-4-340B-Instruct is an English chat model from NVIDIA designed for synthetic data generation.",
+      "meta": {
+        "context": 4096,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-bsk6a2jptvatai8hhd4s78vb",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nvidia-nemotron-3-ultra-550b-a55b-bf16",
+      "name": "NVIDIA-Nemotron-3-Ultra-550B-A55B-BF16",
+      "vendor": "DeepInfra",
+      "description": "Nemotron 3 Ultra is built for frontier reasoning, orchestration, coding agents, deep research, and complex enterprise workflows. It delivers faster inference and lower cost for agentic workloads while supporting up to 1M-token context.",
+      "meta": {
+        "context": 262144,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-q815xj58ymkn5u1vj1kz8jou",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nvidia-nemotron-3.5-lightning",
+      "name": "NVIDIA-Nemotron-3.5-Lightning",
+      "vendor": "DeepInfra",
+      "description": "NVIDIA Nemotron 3.5 Lightning is NVIDIA's fastest open model for always-on agents and high-volume specialized tasks. It improves agentic capability over Nemotron 3 Nano with up to 4x higher throughput.",
+      "meta": {
+        "context": 262144,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-r11vw8f9e3x4qmslj7a0hwhk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nvidia-nemotron-nano-12b-v2-vl",
+      "name": "NVIDIA-Nemotron-Nano-12B-v2-VL",
+      "vendor": "DeepInfra",
+      "description": "NVIDIA Nemotron 2 Nano VL is an auto-regressive vision-language model for multi-image reasoning, video understanding, visual Q&amp;A, and document analysis and summarization. It targets enterprise multimodal agentic workflows such as visual copilots and document assistants.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "video"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-k28ksf1w1gwn9wajq84y06l3",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "nvidia-nemotron-nano-9b-v2",
+      "name": "NVIDIA-Nemotron-Nano-9B-v2",
+      "vendor": "DeepInfra",
+      "description": "NVIDIA-Nemotron-Nano-9B-v2 is a model trained from scratch by NVIDIA as a unified reasoning and non-reasoning assistant, generating a reasoning trace before its final answer unless configured otherwise.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-ahod7oqh67blbp7yp58v5xvk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "olmo-3.1-32b-instruct",
+      "name": "Olmo-3.1-32B-Instruct",
+      "vendor": "DeepInfra",
+      "description": "Olmo-3.1-32B-Instruct is part of Allen Institute for AI's Olmo series of open language models, released to enable open research on language models.",
+      "meta": {
+        "context": 65536,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-r13audzb2kpg8ruxdve8m7qv",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "olmocr-2",
+      "name": "olmOCR-2",
+      "vendor": "DeepInfra",
+      "description": "olmOCR is Allen Institute for AI's PDF-to-structured-text pipeline built on a fine-tuned 7B vision-language model, preserving layout information and handling challenging scans, handwriting, and mixed content.",
+      "meta": {
+        "context": 16384,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-xzgy19v77w9oyodp1foz26wn",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "olmocr-2-7b-1025",
+      "name": "olmOCR-2-7B-1025",
+      "vendor": "DeepInfra",
+      "description": "olmOCR is Allen Institute for AI's PDF-to-structured-text tool built on a fine-tuned 7B vision-language model, preserving layout and formatting while handling complex layouts, poor scans, and handwritten text.",
+      "meta": {
+        "context": 16384,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-gtzy89s75eyg4afaln90jqch",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "olmocr-7b-0725-fp8",
+      "name": "olmOCR-7B-0725-FP8",
+      "vendor": "DeepInfra",
+      "description": "olmOCR is Allen Institute for AI's PDF-to-structured-text pipeline built on a fine-tuned 7B vision-language model, preserving layout information and handling challenging scans, handwriting, and mixed content.",
+      "meta": {
+        "context": 16384,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-oood3xz41mbo09zbrm5opon8",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "olmocr-7b-0825",
+      "name": "olmOCR-7B-0825",
+      "vendor": "DeepInfra",
+      "description": "olmOCR is a specialized tool that converts PDF documents into clean structured text while preserving formatting and layout. It is built on a fine-tuned 7B vision-language model for challenging PDFs and scans.",
+      "meta": {
+        "context": 16384,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-y5cl8zumnma8iqnau9zbj3oa",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "olmocr-7b-1025",
+      "name": "olmOCR-7B-1025",
+      "vendor": "DeepInfra",
+      "description": "olmOCR is Allen Institute for AI's PDF-to-structured-text pipeline built on a fine-tuned 7B vision-language model, preserving layout information and handling challenging scans, handwriting, and mixed content.",
+      "meta": {
+        "context": 16384,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-f133zt2goy22jfgdv6nu5d5t",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "openchat-3.6-8b",
+      "name": "openchat-3.6-8b",
+      "vendor": "DeepInfra",
+      "description": "Openchat 3.6 is a Llama-3-8b fine tune that outperforms the base model on multiple benchmarks.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-b49dl71k1bymlzfcqva55d1z",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "openchat3.5",
+      "name": "openchat_3.5",
+      "vendor": "DeepInfra",
+      "description": "OpenChat 3.5 is an open-source chat model fine-tuned with C-RLFT, a strategy that learns from mixed-quality data without preference labels. It aims at performance comparable to ChatGPT among openly released models.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-n1gvf6xrfu67oyjx0uygyrk9",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "phi-3-medium-4k-instruct",
+      "name": "Phi-3-medium-4k-instruct",
+      "vendor": "DeepInfra",
+      "description": "Phi-3 Medium 4K Instruct is a 14B-parameter lightweight language model trained on high-quality data for instruction following, common sense and logical reasoning.",
+      "meta": {
+        "context": 4096,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-wex7f5kbyn9a8v2joeq5d04i",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "phi-4",
+      "name": "phi-4",
+      "vendor": "DeepInfra",
+      "description": "Phi-4 is a small language model trained on synthetic data, filtered public web text and academic books and Q&amp;A, emphasizing high-quality data and advanced reasoning.",
+      "meta": {
+        "context": 16384,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-yqa00u6i0yswubys1duvoa2n",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "phi-4-multimodal-instruct",
+      "name": "Phi-4-multimodal-instruct",
+      "vendor": "DeepInfra",
+      "description": "Lightweight open multimodal foundation model that processes text, image and audio inputs and generates text, with a 128K-token context and instruction tuning plus DPO/RLHF alignment.",
+      "meta": {
+        "context": 131072,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text",
+            "image",
+            "audio"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-dspogrd0ud6w4zg76pikvxgj",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "phi-4-reasoning-plus",
+      "name": "phi-4-reasoning-plus",
+      "vendor": "DeepInfra",
+      "description": "Open-weight reasoning model finetuned from Phi-4 with supervised fine-tuning on a blend of synthetic and filtered public-domain chain-of-thought data focused on math, science, coding and safety, plus reinforcement learning. The plus variant is more accurate but generates roughly 50% more tokens, raising latency.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-bvqffkyynz6s8cl6xeixsfiq",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "qwen3-30b-a3b-instruct-2507",
+      "name": "Qwen3-30B-A3B-Instruct-2507",
+      "vendor": "Nebius",
+      "description": "Versatile 30B instruct model optimized for high-quality chat, reasoning, and coding.",
+      "meta": {
+        "context": 268288,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-dbmqqk6mhfr19ioplepe5tbg",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "reflection-beam-1.0",
+      "name": "Reflection Beam 1.0",
+      "vendor": "Nebius",
+      "description": "Beam is Reflection’s open-weight, instruction-tuned text model for coding, reasoning and agentic tool use. Its mixture-of-experts architecture has 501.3B total parameters and 23.4B active parameters. It supports a 1M-token context window, was developed predominantly for English, and has a knowledge cutoff of June 30, 2026.",
+      "meta": {
+        "context": 1073152,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-d6hm2xwncmbuqwnoc55rnfoy",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "reflection-llama-3.1-70b",
+      "name": "Reflection-Llama-3.1-70B",
+      "vendor": "DeepInfra",
+      "description": "Reflection Llama-3.1 70B is trained with a new technique called Reflection-Tuning that teaches an LLM to detect mistakes in its reasoning and correct course. The model was trained on synthetic data.",
+      "meta": {
+        "context": 8192,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-zs7j9i9mup12clwnlrlvdalk",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "sov-omni-1-mini",
+      "name": "SOV-Omni-1-Mini",
+      "vendor": "DeepInfra",
+      "description": "SOV-Omni-1-Mini is Salesforce's open-weight, audio-native 31B model for voice agents that hears speech directly and answers with text or tool calls.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": true,
+        "tool_call": true,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "audio"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-rnypp2wehfnvgjrcs6e7ibcf",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "wizardlm-2-7b",
+      "name": "WizardLM-2-7B",
+      "vendor": "DeepInfra",
+      "description": "WizardLM-2 7B is the smaller variant of Microsoft AI's WizardLM-2 line, the fastest model in the family and reportedly competitive with much larger open-source models.",
+      "meta": {
+        "context": 32768,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-qfgeop0nl1puh0b5apjm6ofj",
+          "weight": 1
+        }
+      ]
+    },
+    {
+      "id": "wizardlm-2-8x22b",
+      "name": "WizardLM-2-8x22B",
+      "vendor": "DeepInfra",
+      "description": "WizardLM-2 8x22B is Microsoft AI's most advanced Wizard model, a sparse mixture-of-experts system positioned competitively against leading proprietary models.",
+      "meta": {
+        "context": 65536,
+        "output": 8192,
+        "reasoning": false,
+        "tool_call": false,
+        "temperature": false,
+        "modalities": {
+          "input": [
+            "text"
+          ],
+          "output": [
+            "text"
+          ]
+        }
+      },
+      "circuit_versions": [
+        {
+          "circuit_uid": "c-dshvgvijp82z94biss3ki59u",
           "weight": 1
         }
       ]
