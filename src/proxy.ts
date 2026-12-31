@@ -42,6 +42,16 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
   // (attempts, including aborted ones). Never persisted — the ledger
   // owns durable facts; this counts what never became one.
   let routedRequests = 0;
+  /**
+   * Session summary tally (#3811): per-circuit wire bytes seen by this
+   * proxy. Input bytes counted after the optimizer slot (the true wire
+   * bytes); output bytes counted as the response streams. Approx
+   * tokens ≈ bytes/4 — the same heuristic the context store uses.
+   */
+  const servedTally = new Map<
+    string,
+    { requests: number; inputBytes: number; outputBytes: number }
+  >();
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       const startTime = Date.now();
@@ -439,6 +449,21 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           duration_ms: Date.now() - startTime,
         });
 
+        // Tally the served circuit for the exit summary (#3811).
+        let tallyRow: { requests: number; inputBytes: number; outputBytes: number } | null = null;
+        if (usedTarget) {
+          tallyRow =
+            servedTally.get(usedTarget.circuit_uid) ?? {
+              requests: 0,
+              inputBytes: 0,
+              outputBytes: 0,
+            };
+          tallyRow.requests += 1;
+          tallyRow.inputBytes += body?.length ?? 0;
+          servedTally.set(usedTarget.circuit_uid, tallyRow);
+        }
+        let outputBytes = 0;
+
         // Forward response status + headers.
         res.statusCode = upstream.status;
         for (const [key, value] of upstream.headers) {
@@ -466,6 +491,9 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         }
 
         const finish = () => {
+          if (tallyRow) {
+            tallyRow.outputBytes += outputBytes;
+          }
           const onUpstreamComplete = opts.onUpstreamComplete;
           if (onUpstreamComplete && isAdaptorQuery) {
             onUpstreamComplete({
@@ -491,6 +519,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
               try {
                 if (firstChunk) {
                   bodyBytes += firstChunk.length;
+                  outputBytes += firstChunk.length;
                   debugBody += decoder.decode(firstChunk, { stream: true });
                   res.write(firstChunk);
                   markTtfb();
@@ -499,6 +528,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
                   const { done, value } = await reader.read();
                   if (done) break;
                   bodyBytes += value.length;
+                  outputBytes += value.length;
                   if (debugBody.length < 2000) {
                     debugBody += decoder.decode(value, { stream: true });
                   }
@@ -523,12 +553,14 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
             const pumpPlain = async () => {
               try {
                 if (firstChunk) {
+                  outputBytes += firstChunk.length;
                   res.write(firstChunk);
                   markTtfb();
                 }
                 for (;;) {
                   const { done, value } = await reader.read();
                   if (done) break;
+                  outputBytes += value.length;
                   res.write(value);
                   markTtfb();
                 }
@@ -575,6 +607,13 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
         port,
         close: () => server.close(),
         routedRequests: () => routedRequests,
+        servedTally: () =>
+          [...servedTally.entries()].map(([circuitUid, row]) => ({
+            circuitUid,
+            requests: row.requests,
+            inputTokens: Math.ceil(row.inputBytes / 4),
+            outputTokens: Math.ceil(row.outputBytes / 4),
+          })),
       });
     };
 

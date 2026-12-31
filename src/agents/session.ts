@@ -18,7 +18,12 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-import { getConfigDir, loadCredentials, refreshToken } from "../auth.js";
+import {
+  getConfigDir,
+  getValidAccessToken,
+  loadCredentials,
+  refreshToken,
+} from "../auth.js";
 import { resolveDefaultModel } from "../catalog.js";
 import { fetchRunFromApi } from "../history.js";
 import {
@@ -31,6 +36,7 @@ import {
 } from "../metrics.js";
 import {
   deriveSessionSummary,
+  fetchWalletDebitsSince,
   renderSessionSummary,
 } from "../session_summary.js";
 import { openSessionLog } from "../session_log.js";
@@ -200,6 +206,9 @@ export async function runAgentSession(
   // Session mark for the exit summary: everything appended from here on
   // belongs to this session (the legacy import has already run).
   const sessionStartMark = readEvents().length;
+  // Wall-clock start for the wallet-delta reconciliation at exit (#3811):
+  // debits created at or after this instant belong to this session.
+  const sessionStartedAt = new Date().toISOString();
   const profile = usageProfile();
 
   // Persistent narrative log for this session (~/.config/xrouter/logs/):
@@ -449,11 +458,33 @@ export async function runAgentSession(
       Promise.allSettled([...pendingRunFetches]),
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
+
+    // Wallet-delta reconciliation (#3811): the platform's run records
+    // can carry zero tokens/cost, but every billed run lands in the
+    // wallet. Sum this session's debit transactions for the true cost.
+    // Bounded — a slow wallet never delays exit by more than 1.5s.
+    let walletBilledCredits: number | null = null;
+    if (!opts.print) {
+      const token = await getValidAccessToken();
+      if (token) {
+        walletBilledCredits = await Promise.race([
+          fetchWalletDebitsSince(ctx.apiBase, token, sessionStartedAt),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+        ]);
+      }
+    }
+
     const summary = deriveSessionSummary(
       readEvents(),
       sessionStartMark,
       proxy.routedRequests(),
       ctx.catalog,
+      {
+        wireTally: proxy.servedTally(),
+        walletBilledCredits,
+        optimizerSnapshot: contextOptimizer?.getSnapshot() ?? null,
+        inputOptimizer: ctx.config.input_optimizer ?? "none",
+      },
     );
     process.stderr.write(renderSessionSummary(summary) + "\n");
   } catch {
