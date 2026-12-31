@@ -26,7 +26,8 @@ test("manifest: default family is DeepSeek V4.1 Flash", () => {
   const family = defaultFamily(manifest);
   assert.equal(family.id, "deepseek-v4.1-flash");
   // llmsync-only membership: the person-made openscale circuit is gone.
-  assert.equal(family.circuit_versions.length, 1);
+  // Two members since 2026-12-31: novita's flash plus relace's hosting.
+  assert.equal(family.circuit_versions.length, 2);
 });
 
 test("manifest: findManifestCircuit locates a circuit and its family", () => {

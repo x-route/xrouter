@@ -54,37 +54,126 @@ const outPath = path.resolve(
   outIdx !== -1 ? args[outIdx + 1] : "src/manifest.json",
 );
 
-/** The LLMSync service principal — owns every sync-created circuit. */
+/** The LLMSync service principal — owns the bulk of sync-created circuits. */
 const LLMSYNC_USER_UID = "usr-d13yb8r55v512t0xa89ri4xd";
+
+/**
+ * LLMSync vendor accounts to sweep in addition to the service
+ * principal. Apply may mint circuits under the VENDOR's ModelWorks
+ * user — relace's models landed under `relace` (usr-ze5f2lt..., found
+ * 2026-12-31: all 8 visible at modelworks.ai/relace but invisible to a
+ * principal-only sweep). Keep in sync with api/agents/llmsync/vendors.json;
+ * unknown slugs resolve to null and are skipped, so stale entries are
+ * harmless.
+ *
+ * Deliberately relace-only for now: a full sweep (all 7 vendor slugs)
+ * surfaces ~160 never-shipped circuits (deepseek-v3.x, gpt-oss, gemma,
+ * granite, devstral, claude-5.6 rehosts ...) — a catalog-size product
+ * decision, not a regen side effect. Widen this list explicitly when
+ * that call is made.
+ */
+const VENDOR_ACCOUNT_SLUGS = ["relace"];
 
 // ---------------------------------------------------------------------------
 // Platform fetch helpers
 // ---------------------------------------------------------------------------
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Paced fetch with 429/5xx retry — the API rate-limits bursts (a 2026-12-31
+ * regen lost 180+ circuits to silent 429s before this existed). */
+async function getRaw(url) {
+  await sleep(300); // polite pacing: ~3 req/s sustained (429s extend the box)
+  let delay = 500;
+  for (let attempt = 1; ; attempt++) {
+    const res = await fetch(url);
+    if (res.status === 429 || res.status >= 500) {
+      if (attempt > 6) {
+        throw new Error(`${res.status} ${url} — still failing after retries`);
+      }
+      const retryAfter = Number(res.headers.get("retry-after") ?? "");
+      await sleep(retryAfter > 0 ? retryAfter * 1000 : delay);
+      delay = Math.min(delay * 2, 8000);
+      continue;
+    }
+    return res;
+  }
+}
+
 async function getJson(url) {
-  const res = await fetch(url);
+  const res = await getRaw(url);
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   const body = await res.json();
   return body.payload ?? body;
 }
 
-async function listLlmsyncCircuits() {
+async function listUserCircuits(userUid) {
   const all = [];
   for (let page = 1; ; page++) {
     const rows = await getJson(
-      `${apiBase}/api/users/${LLMSYNC_USER_UID}/circuits?limit=50&page=${page}`,
+      `${apiBase}/api/users/${userUid}/circuits?limit=50&page=${page}`,
     );
     all.push(...rows);
     if (rows.length < 50) break;
   }
-  return all.filter((c) => c.created_by === "llmsync");
+  return all;
+}
+
+/** Resolve a platform slug (e.g. a vendor username) to its user uid.
+ * A genuinely unknown slug (404) returns null — a stale
+ * VENDOR_ACCOUNT_SLUGS entry is harmless. Transport failures after
+ * retries abort the run: skipping a whole vendor silently is data loss. */
+async function resolveUserUid(slug) {
+  const res = await getRaw(
+    `${apiBase}/api/slug/${encodeURIComponent(slug)}`,
+  );
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${res.status} slug ${slug}`);
+  const body = await res.json();
+  const payload = body.payload ?? body;
+  if (payload?.entity_type === "user" && payload.entity_uid) {
+    return payload.entity_uid;
+  }
+  return null;
+}
+
+async function listLlmsyncCircuits() {
+  const owners = new Set([LLMSYNC_USER_UID]);
+  for (const slug of VENDOR_ACCOUNT_SLUGS) {
+    const uid = await resolveUserUid(slug);
+    if (uid) owners.add(uid);
+  }
+  console.log(`sweeping ${owners.size} circuit owner(s) for created_by=llmsync`);
+
+  const seen = new Set();
+  const all = [];
+  for (const owner of owners) {
+    const rows = await listUserCircuits(owner);
+    for (const row of rows) {
+      if (row.created_by !== "llmsync") continue;
+      if (seen.has(row.uid)) continue;
+      seen.add(row.uid);
+      all.push(row);
+    }
+  }
+  return all;
 }
 
 async function getPrimaryVersion(circuitUid) {
   try {
-    return await getJson(`${apiBase}/api/circuits/${circuitUid}/primary`);
-  } catch {
-    return null;
+    const res = await getRaw(
+      `${apiBase}/api/circuits/${circuitUid}/primary`,
+    );
+    // A circuit with no primary at all is a real skip; anything else
+    // (rate limit, 5xx) aborts the regen loudly — a manifest that
+    // silently loses families is worse than a failed run.
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`${res.status} primary ${circuitUid}`);
+    const body = await res.json();
+    return body.payload ?? body;
+  } catch (err) {
+    console.error(`primary fetch FAILED for ${circuitUid}: ${err.message}`);
+    throw err;
   }
 }
 
