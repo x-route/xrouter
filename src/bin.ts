@@ -1205,19 +1205,31 @@ export async function cmdContextStats(): Promise<void> {
 
   printHeader("Context ledger", "cumulative — survives session purges");
 
+  // Color carries meaning here (palette-gated, plain when piped):
+  // green = good news worth spotting, yellow = watch, red = act.
   console.log(`Turns Served          ${stats.turns}`);
+  const busts =
+    stats.cache_busts > 0
+      ? ` (${C.yellow}${stats.cache_busts} busts${C.reset})`
+      : "";
+  const cacheColor =
+    stats.cache_busts > stats.cache_stable_turns ? C.yellow : C.green;
   console.log(
-    `Cache Stable Turns    ${stats.cache_stable_turns}` +
-      (stats.cache_busts > 0 ? ` (${stats.cache_busts} busts)` : ""),
+    `Cache Stable Turns    ${cacheColor}${stats.cache_stable_turns}${C.reset}${busts}`,
   );
   console.log(`Agent Tokens          ${stats.agent_tokens}`);
   console.log(`Wire Tokens           ${stats.wire_tokens}`);
-  console.log(
-    `Tokens Saved          ${stats.tokens_saved}` +
-      (stats.agent_tokens > 0
+  if (stats.tokens_saved > 0) {
+    const pct =
+      stats.agent_tokens > 0
         ? ` (${((stats.tokens_saved / stats.agent_tokens) * 100).toFixed(1)}%)`
-        : ""),
-  );
+        : "";
+    console.log(
+      `Tokens Saved          ${C.green}${stats.tokens_saved}${C.reset}${C.dim}${pct}${C.reset}`,
+    );
+  } else {
+    console.log(`Tokens Saved          0`);
+  }
   console.log(`Historian Calls       ${stats.historian_calls}`);
   console.log(
     `Historian Tokens      ${stats.historian_in_tokens} in / ${stats.historian_out_tokens} out`,
@@ -1227,9 +1239,11 @@ export async function cmdContextStats(): Promise<void> {
     stats.historian_failures > 0 ||
     stats.triggers_dropped > 0
   ) {
+    const healthy =
+      stats.historian_failures === 0 && stats.triggers_dropped === 0;
     console.log(
-      `Historian Health      ${stats.historian_failures} failed run(s), ` +
-        `${stats.triggers_dropped} dropped trigger(s)`,
+      `Historian Health      ${healthy ? C.green : C.red}${stats.historian_failures} failed run(s), ` +
+        `${stats.triggers_dropped} dropped trigger(s)${C.reset}`,
     );
   }
   if (stats.compacted_source_tokens > 0) {
@@ -1238,8 +1252,8 @@ export async function cmdContextStats(): Promise<void> {
       100
     ).toFixed(1);
     console.log(
-      `Compaction Yield      ${stats.compacted_source_tokens} raw tokens → ` +
-        `${stats.compacted_tier_tokens} summary tokens (${yieldPct}% smaller)`,
+      `Compaction Yield      ${C.green}${stats.compacted_source_tokens} raw tokens${C.reset} → ` +
+        `${C.green}${stats.compacted_tier_tokens} summary tokens${C.reset}${C.dim} (${yieldPct}% smaller)${C.reset}`,
     );
   }
   console.log(`Sessions Purged       ${stats.sessions_purged}`);
