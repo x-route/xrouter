@@ -20,6 +20,9 @@
  *
  * One proxy process serves one session (#3780); the store is opened lazily
  * on the first recognized request and resumed across restarts by anchor.
+ * Harnesses interleave recurring one-shot calls under fresh anchors
+ * (abacus's permission judge, its reply predictor); those are held in
+ * memory and never anchored unless a second request extends them (#3810).
  */
 
 import type {
@@ -32,6 +35,7 @@ import type {
   CompartmentTier,
   ContextOptimizerOptions,
   SessionRecord,
+  UpstreamRecord,
 } from "./types.js";
 import {
   classifyRequest,
@@ -52,6 +56,30 @@ import { detectMagicContext } from "./detect-mc.js";
 import { bumpStats, readIndex, SessionStore } from "./store.js";
 import { historyBlockMessage, spliceWireBody } from "./compartments.js";
 import { runHistorian } from "./historian.js";
+import {
+  bumpOneShotTemplates,
+  sweepLegacyOneShots,
+  templateKeyFor,
+} from "./templates.js";
+
+/**
+ * Maximum unseen-anchor transcripts held in memory at once (#3810).
+ * A long-lived proxy never accumulates more: matching one-shot
+ * templates are simply counted, and a real conversation promotes its
+ * entry out of the map at the second request.
+ */
+const PENDING_CAP = 64;
+
+/** An in-memory first request awaiting a continuation (#3810). */
+type PendingRequest = {
+  requestId: string;
+  agentTokens: number;
+  bodySha: string;
+  templateKey: string;
+  /** Upstream metrics that arrived while the request was held. */
+  upstream: Omit<UpstreamRecord, "at"> | null;
+  messages: { message: unknown; hash: string; tokens: number }[];
+};
 
 /** The request optimizer plus shutdown and upstream-metric hooks. */
 export interface ContextOptimizer extends RequestOptimizer {
@@ -62,6 +90,26 @@ export interface ContextOptimizer extends RequestOptimizer {
    */
   noteUpstream(info: UpstreamInfo): void;
   close(): void;
+  /**
+   * Per-process counters for the exit session summary (#3811): what
+   * this optimizer did during the proxy run, without reading any
+   * ledger from disk.
+   */
+  getSnapshot(): ContextOptimizerSnapshot;
+}
+
+/** Process-scoped optimizer counters for the session summary (#3811). */
+export interface ContextOptimizerSnapshot {
+  name: string;
+  turns: number;
+  agentTokens: number;
+  wireTokens: number;
+  tokensSaved: number;
+  splicedTurns: number;
+  cacheStableTurns: number;
+  cacheBusts: number;
+  oneShotCalls: number;
+  historianRuns: number;
 }
 
 /**
@@ -95,6 +143,116 @@ export function createContextOptimizer(
    */
   let lastServedMessages: string[] | null = null;
   let closed = false;
+
+  /**
+   * Unseen-anchor first requests held in memory (#3810): nothing is
+   * written to disk until a second request extends the same anchor.
+   */
+  const pendingSessions = new Map<string, PendingRequest>();
+
+  // Per-process counters for the exit session summary (#3811).
+  let snapshotTurns = 0;
+  let snapshotAgentTokens = 0;
+  let snapshotWireTokens = 0;
+  let snapshotSplicedTurns = 0;
+  let snapshotCacheStable = 0;
+  let snapshotCacheBusts = 0;
+  let snapshotOneShots = 0;
+  let snapshotHistorianRuns = 0;
+
+  // One-time migration: retire legacy one-shot junk sessions minted by
+  // builds without the hold rule. Best-effort — never blocks the wire.
+  // Why: code_comments/sdk-xrouter/context-optimizer-resurrection.md
+  try {
+    const swept = sweepLegacyOneShots(configHome);
+    if (swept && swept.purged.length > 0) {
+      debug(
+        `context: one-shot sweep retired ${swept.purged.length} legacy session(s)`,
+      );
+    }
+  } catch (err) {
+    debug(`context: one-shot sweep failed: ${(err as Error).message}`);
+  }
+
+  const holdRequest = (
+    chat: ChatBody,
+    body: Buffer,
+    messages: readonly unknown[],
+    requestId: string,
+  ): PendingRequest => ({
+    requestId,
+    agentTokens: incomingTokenProfile(chat).messageTokens,
+    bodySha: sha256(body.toString("utf8")),
+    templateKey: templateKeyFor(messages),
+    upstream: null,
+    messages: messages.map((m) => ({
+      message: m,
+      hash: messageHash(m),
+      tokens: messageApproxTokens(m),
+    })),
+  });
+
+  /**
+   * Account an abandoned pending transcript: one turn was really served
+   * and billed, so the ledger counts it — under the one-shot counters,
+   * not the cache-stability ones (a single turn has no prefix to be
+   * stable against, and counting it as a bust poisons the percentage).
+   */
+  const accountAbandoned = (held: PendingRequest): void => {
+    snapshotOneShots += 1;
+    try {
+      bumpStats(configHome, {
+        turns: 1,
+        agent_tokens: held.agentTokens,
+        wire_tokens: held.agentTokens,
+        one_shot_sessions: 1,
+      });
+      bumpOneShotTemplates(configHome, [held.templateKey]);
+    } catch {
+      // ledger is best-effort — never block the wire
+    }
+  };
+
+  /**
+   * A second request extended a held anchor: mint the session now and
+   * write the held turn retroactively (messages, turn log, sidecar),
+   * then let the normal resume/classify flow append the second turn.
+   */
+  const writeHeldTurn = (held: PendingRequest): void => {
+    if (!store) return;
+    for (const m of held.messages) {
+      store.pushMessage(m.message, m.hash, m.tokens);
+    }
+    store.logTurn(store.turnNumber + 1, {
+      request_id: held.requestId,
+      mode: "new-session",
+      agent_tokens: held.agentTokens,
+      wire_tokens: held.agentTokens,
+      agent_body_sha: held.bodySha,
+      wire_body_sha: held.bodySha,
+      cache_stable: null,
+      compartments: [],
+    });
+    if (held.upstream) {
+      try {
+        store.logUpstream(held.upstream);
+      } catch {
+        // sidecar join is best-effort
+      }
+    }
+    try {
+      bumpStats(configHome, {
+        turns: 1,
+        agent_tokens: held.agentTokens,
+        wire_tokens: held.agentTokens,
+      });
+    } catch {
+      // ledger is best-effort
+    }
+    snapshotTurns += 1;
+    snapshotAgentTokens += held.agentTokens;
+    snapshotWireTokens += held.agentTokens;
+  };
 
   const loadRegistry = (): Map<string, SessionRecord> => {
     if (!registry) {
@@ -213,9 +371,50 @@ export function createContextOptimizer(
       try {
         // (3) Anchor + store (resume by anchor or create fresh).
         const anchor = anchorHash(messages);
+
+        // (3a) One-shot filter (registry hygiene, #3810): an unseen
+        // anchor's first request is HELD in memory — the session is
+        // minted on disk only when a second request extends the same
+        // anchor. Real conversations always continue; harness one-shot
+        // calls (abacus's permission judge, its reply predictor) never
+        // do, so they anchor nothing and leave no registry noise. The
+        // wire is untouched either way.
+        // Why: code_comments/sdk-xrouter/context-optimizer-resurrection.md
+        const held = pendingSessions.get(anchor);
+        if (held) {
+          pendingSessions.delete(anchor);
+        } else if (!loadRegistry().has(anchor)) {
+          if (pendingSessions.size >= PENDING_CAP) {
+            const oldestKey = pendingSessions.keys().next().value as string;
+            const oldest = pendingSessions.get(oldestKey);
+            if (oldest) {
+              pendingSessions.delete(oldestKey);
+              accountAbandoned(oldest);
+            }
+          }
+          pendingSessions.set(
+            anchor,
+            holdRequest(chat, body, messages, requestId),
+          );
+          debug(
+            `context: holding unseen anchor ${anchor.slice(0, 12)} — one-shot filter`,
+          );
+          return {
+            body,
+            requestId,
+            inputTokensBefore: 0,
+            inputTokensAfter: 0,
+            frozenInputTokens: 0,
+            appliedStages: [],
+            changed: false,
+          };
+        }
         ensureStore(chat, anchor);
         if (!store) {
           return passthrough(body, requestId, "mc-detected");
+        }
+        if (held) {
+          writeHeldTurn(held);
         }
 
         // (4) Classify. Resume-by-anchor was handled above, so a
@@ -331,6 +530,12 @@ export function createContextOptimizer(
           ...(cacheBusted ? { cache_busts: 1 } : {}),
           ...(cacheStable ? { cache_stable_turns: 1 } : {}),
         });
+        snapshotTurns += 1;
+        snapshotAgentTokens += agentTokens;
+        snapshotWireTokens += wireTokens;
+        if (served.length > 0) snapshotSplicedTurns += 1;
+        if (cacheStable) snapshotCacheStable += 1;
+        if (cacheBusted) snapshotCacheBusts += 1;
         lastServedMessages = servedCanonical;
 
         // (7) Fire the historian — opportunistic, never blocking (#3765).
@@ -421,6 +626,7 @@ export function createContextOptimizer(
               compacted_source_tokens: sourceTotal,
               compacted_tier_tokens: tierTotal,
             });
+            snapshotHistorianRuns += 1;
             debug(
               `context: historian froze ${n} compartment(s) ` +
                 `[${compartments[0].start_seq}-${
@@ -468,8 +674,25 @@ export function createContextOptimizer(
 
     noteUpstream(info: UpstreamInfo) {
       // Post-stream metrics ride a sidecar (joined by request id), so a
-      // missing or closed store simply means nothing to record.
-      if (closed || !store || !info.requestId) return;
+      // missing or closed store simply means nothing to record — except
+      // for a held first request (#3810): the metrics ride along until
+      // the session is promoted, and are dropped when it is abandoned.
+      if (closed || !info.requestId) return;
+      if (!store) {
+        for (const held of pendingSessions.values()) {
+          if (held.requestId === info.requestId) {
+            held.upstream = {
+              request_id: info.requestId,
+              ttfb_ms: info.ttfbMs,
+              total_ms: info.totalMs,
+              circuit_run_uid: info.runUid,
+              status: info.status,
+            };
+            return;
+          }
+        }
+        return;
+      }
       try {
         store.logUpstream({
           request_id: info.requestId,
@@ -485,7 +708,29 @@ export function createContextOptimizer(
       }
     },
 
+    getSnapshot(): ContextOptimizerSnapshot {
+      return {
+        name: "router",
+        turns: snapshotTurns,
+        agentTokens: snapshotAgentTokens,
+        wireTokens: snapshotWireTokens,
+        tokensSaved: Math.max(0, snapshotAgentTokens - snapshotWireTokens),
+        splicedTurns: snapshotSplicedTurns,
+        cacheStableTurns: snapshotCacheStable,
+        cacheBusts: snapshotCacheBusts,
+        oneShotCalls: snapshotOneShots,
+        historianRuns: snapshotHistorianRuns,
+      };
+    },
+
     close() {
+      // Held one-shots are accounted at close: they were really served
+      // and billed, so they fold into the one-shot ledger counters (and
+      // the learned template table) instead of vanishing (#3810).
+      for (const held of pendingSessions.values()) {
+        accountAbandoned(held);
+      }
+      pendingSessions.clear();
       closed = true;
       store = null;
       storeAnchor = null;

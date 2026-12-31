@@ -114,6 +114,11 @@ test("e2e: append turns, historian freezes, the next turn serves the spliced wir
     const t1 = await optimizer.optimize(turnBody(1));
     assert.equal(t1.changed, false);
     assert.deepEqual(t1.body.compare(turnBody(1)), 0, "agent bytes served verbatim");
+    assert.equal(
+      sessionsOf(configHome).length,
+      0,
+      "the first request of an unseen anchor is held, not anchored (#3810)",
+    );
 
     // Turn 2: seqs 1-2 are now a completed turn past the threshold →
     // the historian fires after the wire response is built (it never
@@ -144,11 +149,12 @@ test("e2e: append turns, historian freezes, the next turn serves the spliced wir
       "the new (in-flight) turn stays verbatim",
     );
 
-    // Ledger: turns 1-2 were cache-stable appends, turn 3 was the one
+    // Ledger: turn 1 was held (no cache verdict — cache_stable null),
+    // turn 2 promoted as a stable append, turn 3 was the one
     // design-sanctioned bust (a new compartment batch).
     const stats3 = readStats(configHome);
     assert.equal(stats3.turns, 3);
-    assert.equal(stats3.cache_stable_turns, 2);
+    assert.equal(stats3.cache_stable_turns, 1);
     assert.equal(stats3.cache_busts, 1);
     assert.equal(stats3.tokens_saved > 0, true, "splicing saved tokens");
     assert.ok(debugs.some((l) => l.includes("historian froze 1 compartment")));
@@ -177,8 +183,11 @@ test("e2e: magic-context bodies pass through untouched and the flag survives res
     maxBatchTokens: 80_000,
   });
   try {
-    // Establish the session with a clean request.
+    // Establish the session: the first request is held (#3810); the
+    // second promotes it onto the disk.
     await optimizer.optimize(turnBody(1));
+    await optimizer.optimize(turnBody(2));
+    assert.equal(sessionsOf(configHome).length, 1);
     const countAfterTurn = sessionsOf(configHome)[0].message_count;
     assert.ok(countAfterTurn > 0);
 
@@ -314,15 +323,23 @@ test("e2e: close() parks the optimizer — later requests pass through as closed
     historianTarget: TARGET,
   });
   try {
+    // Establish the session (first request held, second promotes it).
     await optimizer.optimize(turnBody(1));
+    await optimizer.optimize(turnBody(2));
+    const promoted = sessionsOf(configHome);
+    assert.equal(promoted.length, 1);
+    assert.equal(promoted[0].message_count, 4);
+
     optimizer.close();
-    const body = turnBody(2);
+    const body = turnBody(3);
     const result = await optimizer.optimize(body);
     assert.equal(result.changed, false);
     assert.deepEqual(result.body.compare(body), 0);
+    const afterClose = sessionsOf(configHome);
+    assert.equal(afterClose.length, 1);
     assert.equal(
-      sessionsOf(configHome)[0].message_count,
-      2,
+      afterClose[0].message_count,
+      4,
       "no transcript append after close",
     );
   } finally {

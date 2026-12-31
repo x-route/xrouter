@@ -1222,6 +1222,12 @@ export async function cmdContextStats(): Promise<void> {
     );
   }
   console.log(`Sessions Purged       ${stats.sessions_purged}`);
+  if (stats.one_shot_sessions > 0) {
+    console.log(
+      `One-Shot Call(s)      ${stats.one_shot_sessions} ` +
+        `(never anchored — harness background calls)`,
+    );
+  }
   printFootnote(`Updated at ${stats.updated_at}`);
 }
 

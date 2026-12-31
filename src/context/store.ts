@@ -39,7 +39,7 @@ function sessionsRoot(configHome: string): string {
   return path.join(contextRoot(configHome), "sessions");
 }
 
-function sessionDir(configHome: string, uid: string): string {
+export function sessionDir(configHome: string, uid: string): string {
   return path.join(sessionsRoot(configHome), uid);
 }
 
@@ -150,6 +150,7 @@ export function readStats(configHome: string): ContextStats {
       triggers_dropped: 0,
       compacted_source_tokens: 0,
       compacted_tier_tokens: 0,
+      one_shot_sessions: 0,
       updated_at: new Date().toISOString(),
     };
   }
@@ -167,6 +168,7 @@ export function normalizeStats(raw: ContextStats): ContextStats {
     triggers_dropped: raw.triggers_dropped ?? 0,
     compacted_source_tokens: raw.compacted_source_tokens ?? 0,
     compacted_tier_tokens: raw.compacted_tier_tokens ?? 0,
+    one_shot_sessions: raw.one_shot_sessions ?? 0,
   };
 }
 

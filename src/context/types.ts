@@ -128,6 +128,32 @@ export interface ContextStats {
   compacted_source_tokens: number;
   /** Compaction efficiency: tokens across all generated tiers. */
   compacted_tier_tokens: number;
+  /**
+   * Registry hygiene: one-shot harness calls (permission judges,
+   * predictors) whose transcripts were held in memory and never
+   * anchored as sessions — no second request ever extended them.
+   */
+  one_shot_sessions: number;
+}
+
+/** A learned one-shot call template (registry hygiene bookkeeping). */
+export interface OneShotTemplateRecord {
+  /** sha256 of the template basis (system prompt or first-message head). */
+  template_key: string;
+  /** One-shot transcripts observed for this template (never continued). */
+  one_shots: number;
+  first_seen: string;
+  last_seen: string;
+}
+
+/**
+ * `context/one-shot-templates.json` — the learned table of recurring
+ * one-shot harness call templates, plus the migration sweep stamp.
+ */
+export interface OneShotTable {
+  templates: Record<string, OneShotTemplateRecord>;
+  /** ISO date of the legacy one-shot migration sweep (once, at startup). */
+  sweep_done_at: string | null;
 }
 
 /** The circuit the historian's own model calls route to. */

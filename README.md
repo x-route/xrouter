@@ -58,6 +58,7 @@ Under the hood, it:
 - **Proxies** all requests through a local HTTP server that injects your auth token — so it never appears in config files or `--print` output
 - **Appends** a `modelworks` provider and the ModelWorks x.MCP server to OpenCode without removing your existing providers or plugins
 - **Records** every circuit run and routing miss to the global config home's metrics ledger — status, cost in credits, tokens, timing — a per-run price ledger on your own disk, so what cheaper routing and the input optimizer save is measured per run, not guessed from a vendor's aggregate dashboard (`xrouter agent history`, `xrouter metrics`, `xrouter wallet`)
+- **Summarizes the session at exit** — a table of circuits, runs, tokens, wallet-billed cost, and context-optimizer stats printed when the agent exits
 
 ## xrouter vs OpenRouter
 
@@ -185,6 +186,28 @@ The proxy:
 
 The injected config contains **no secrets** — only `localhost` URLs with ephemeral ports. `xrouter agent opencode --print` output is safe to share.
 
+### Exit summary
+
+When the agent exits, xrouter prints a session summary to stderr:
+
+```
+[xrouter] session summary — 52 requests routed · 52 runs · 0 misses
+
+Circuit                                         Runs         Tokens (in/out)  Cost  Avg
+──────────────────────────────────────────────  ────  ──────────────────────  ────
+deepseek-v4.1-flash/novita/deepseek-v4-1-flash    52  ≈201.4k in / ≈8.2k out     —  3.6s
+──────────────────────────────────────────────  ────  ──────────────────────  ────
+totals                                            52  ≈201.4k in / ≈8.2k out  0.207 cr billed (wallet)  avg run 3.6s
+
+  context optimizer   router active · 29 turns · 262k→194k wire (26% saved)
+                      27 cache-stable / 2 busts · 31 one-shot calls filtered · 1 historian run
+```
+
+- **Runs / Avg / miss counts** come from the run ledger (run records fetched as each stream completes)
+- **Tokens** — exact when the platform's run records carry them; otherwise counted from the actual wire bytes and marked `≈`
+- **Cost** — the wallet-debit delta since launch, the session's true billed cost; falls back to the local ledger when the wallet is unreachable
+- **The context optimizer block** — per-process stats (turns, wire shrinkage, cache stability, filtered one-shot harness calls, historian runs); shows how to enable it when off
+
 ### Routing strategies
 
 Auto Route picks a valid circuit in the family, then orders the candidates using `routing_strategy` from the global `config.json`:
@@ -294,6 +317,8 @@ Optimization is applied only to circuit/adaptor query requests, after model rout
 ### Router context optimizer
 
 For long sessions, enable the shadow-transcript context optimizer instead: `xrouter config set context_optimizer router` plus a `historian_model` (the circuit its compaction calls bill to). It mirrors each session's transcript to `~/.config/xrouter/context/`, freezes settled history into compartments in the background, and serves later turns with the frozen parts spliced into a `<history>` block — same work, far fewer billed tokens. It stays out of the way below the compaction threshold and never rewrites Magic-Context-marked bodies. Inspect everything with the `xrouter context` group: `list`, `show <uid> [--turn N]`, `stats`, `cost <uid>`, and `purge`.
+
+Harnesses fire recurring one-shot background calls (Abacus's AUTO-mode permission judge, its reply predictor) that each anchor differently and never continue. The optimizer holds a transcript's first request in memory and only registers it as a session when a second request extends it — real conversations always continue, one-shots never do, so the registry stays clean. Held one-shots are still counted honestly (`One-Shot Call(s)` in `xrouter context stats` and the exit summary); nothing is ever suppressed on the wire.
 
 ### Credentials
 

@@ -327,6 +327,16 @@ export interface ProxyHandle {
   close: () => void;
   /** Live count of routed chat-completion queries this session (attempts). */
   routedRequests: () => number;
+  /**
+   * Per-circuit wire tally for the exit summary (#3811): requests plus
+   * approximate in/out tokens as counted on the actual wire bytes.
+   */
+  servedTally: () => Array<{
+    circuitUid: string;
+    requests: number;
+    inputTokens: number;
+    outputTokens: number;
+  }>;
 }
 
 /** Result of running an optimizer over one request body. */
