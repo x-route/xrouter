@@ -7,7 +7,6 @@ import {
   renderTableLines,
   type TableColumn,
 } from "../src/ui/table.js";
-import { renderHeader, printHeader } from "../src/ui/header.js";
 import { resetGlobalFlags, setGlobalFlags } from "../src/ui/mode.js";
 
 /** Capture console.log output. */
@@ -192,24 +191,4 @@ test("renderTableLines: ANSI values pad by visible width, alignment holds", () =
   const lines = renderTableLines(columns);
   // The colored 5-char uid pads to the 18-char column like a plain value.
   assert.ok(lines[2].startsWith(`${dim}c-abc${reset}          `));
-});
-
-test("header: bold title, dim subtitle, plain when piped", () => {
-  // Tests run with non-TTY stdout: the palette is empty, so headers
-  // render plain (and the TTY styling is exercised implicitly).
-  assert.equal(renderHeader("Context sessions"), "[xrouter] Context sessions");
-  assert.equal(
-    renderHeader("Wallet", "balance and earnings in credits"),
-    "[xrouter] Wallet — balance and earnings in credits",
-  );
-});
-
-test("header: printHeader writes one line", () => {
-  const log = captureLog();
-  try {
-    printHeader("Auth status");
-    assert.deepEqual(log.lines, ["[xrouter] Auth status"]);
-  } finally {
-    log.restore();
-  }
 });

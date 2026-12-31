@@ -362,6 +362,30 @@ CLI design rules live in [STYLEGUIDE.md](STYLEGUIDE.md) — a xrouter-specific
 distillation of [clig.dev](https://clig.dev/) and the gh/gcloud conventions,
 with an audit of the rules xrouter doesn't follow yet.
 
+### UI component specs (`src/ui/specs/`)
+
+Every module in `src/ui/` has a spec in `src/ui/specs/<Name>.md` plus a
+test spec `<Name>.test.md`, in the format of
+[github/TUIKit](https://github.com/github/TUIKit) (language-agnostic
+markdown with RFC 2119 MUST/SHOULD/MAY rules, semantic color tokens,
+and `props`/`expect` test blocks — an LLM agent is the "compiler" that
+reads a spec and implements it). The rules:
+
+- **Changing a `src/ui/*` component starts from its spec.** A behavior
+  change bumps the spec `version` and updates its `.test.md` in the
+  same commit.
+- **Hard parity is enforced:** every test block in a `.test.md` must
+  match a real `test()` title in the corresponding test file in both
+  directions — `npm run check:specs` (and the suite's
+  `test/ui-specs.test.ts`) fail otherwise, so spec edits and silent
+  test deletions are both caught.
+- **Tokens mean things:** the palette slots (`green` = good news,
+  `yellow` = watch, `red` = act, `dim` = de-emphasis) are shared
+  vocabulary — see `src/ui/specs/tokens.md`.
+
+New interactive/output components are written **spec-first**: draft the
+spec, then implement against it.
+
 ## License
 
 MIT
