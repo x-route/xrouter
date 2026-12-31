@@ -84,7 +84,7 @@ import { printBanner, printStepDone } from "./ui/banner.js";
 import { printFootnote, printTable, stripAnsi, type TableColumn } from "./ui/table.js";
 import { printHeader } from "./ui/header.js";
 import { palette } from "./ui/color.js";
-import { confirm } from "./ui/confirm.js";
+import { confirm, confirmAction } from "./ui/confirm.js";
 import { isJsonMode, setGlobalFlags } from "./ui/mode.js";
 import { cmdUpdate, offerUpdate, probeUpdateCache } from "./update.js";
 import {
@@ -638,6 +638,20 @@ async function cmdAuthLogin(apiBase?: string): Promise<void> {
 }
 
 async function cmdAuthLogout(): Promise<void> {
+  // Preview → confirm: revocation is destructive and silent-proofing it
+  // is cheap (plan #1476, PR B).
+  const confirmed = await confirmAction({
+    value: true,
+    question: "Log out?",
+    preview: [
+      "Revokes the ModelWorks access token and deletes stored " +
+        "credentials — every xrouter command will need a re-login.",
+    ],
+  });
+  if (!confirmed) {
+    console.log("Aborted — still logged in.");
+    return;
+  }
   await logout();
   console.log("Logged out.");
 }
@@ -1433,48 +1447,87 @@ export async function cmdContextCost(uid: string): Promise<void> {
 
 /**
  * `xrouter context purge <uid>` — the only deletion path (#3777/#3836).
- * Requires an explicit `--yes`; the global ledger survives (#3788).
+ * Preview → confirm → run (plan #1476, PR B): the sessions listed in
+ * the preview are the exact sessions purged — the caller consumes the
+ * confirmed value, never a re-derivation. `--yes` skips the prompt for
+ * scripts; a non-interactive shell without `--yes` still refuses, and
+ * the global stats ledger survives (#3788).
  */
 export async function cmdContextPurge(
   target: string,
   opts: { all?: boolean; yes?: boolean },
 ): Promise<void> {
-  if (!opts.yes) {
-    console.error(
-      "Refusing to purge without --yes. Purging permanently deletes " +
-        "raw shadow transcripts and frozen compartments; the global " +
-        "stats ledger is kept. Re-run with --yes to confirm.",
-    );
-    process.exit(1);
-  }
-
+  // Resolve the victims first — the preview list IS the value that
+  // executes.
+  const sessions = readIndex(xrouterDir());
+  let targets: string[];
   if (opts.all) {
-    const sessions = readIndex(xrouterDir());
     if (sessions.length === 0) {
       console.log("No context sessions to purge.");
       return;
     }
+    targets = sessions.map((s) => s.session_uid);
+  } else {
+    if (!sessions.some((s) => s.session_uid === target)) {
+      console.error(`Context session ${target} not found — nothing purged.`);
+      process.exit(1);
+    }
+    targets = [target];
+  }
+
+  const run = async (uids: string[]): Promise<void> => {
     let removed = 0;
     let missing = 0;
-    for (const s of sessions) {
-      const result = purgeSession(xrouterDir(), s.session_uid);
+    for (const uid of uids) {
+      const result = purgeSession(xrouterDir(), uid);
       removed += result.removed.length;
       missing += result.missing.length;
+    }
+    if (uids.length === 1) {
+      console.log(`Purged context session ${uids[0]}.`);
+      return;
     }
     console.log(
       `Purged ${removed} context session(s)` +
         (missing > 0 ? ` (${missing} already absent)` : "") +
         ".",
     );
+  };
+
+  if (opts.yes) {
+    await run(targets);
     return;
   }
 
-  const result = purgeSession(xrouterDir(), target);
-  if (result.missing.includes(target)) {
-    console.error(`Context session ${target} not found — nothing purged.`);
+  if (!process.stdin.isTTY) {
+    console.error(
+      "Refusing to purge without --yes in a non-interactive shell. " +
+        "Purging permanently deletes raw shadow transcripts and frozen " +
+        "compartments; the global stats ledger is kept. Re-run with " +
+        "--yes, or from a terminal to preview and confirm interactively.",
+    );
     process.exit(1);
   }
-  console.log(`Purged context session ${target}.`);
+
+  const confirmed = await confirmAction({
+    value: targets,
+    question: `Purge ${targets.length} context session(s)?`,
+    preview: [
+      ...targets.map((uid) => {
+        const s = sessions.find((x) => x.session_uid === uid);
+        return `  ${uid} — ${s?.message_count ?? "?"} message(s), ${
+          s?.model_id ?? "unknown model"
+        }`;
+      }),
+      "Raw shadow transcripts and frozen compartments are permanently " +
+        "deleted; the global stats ledger is kept.",
+    ],
+  });
+  if (!confirmed) {
+    console.log("Aborted — nothing purged.");
+    return;
+  }
+  await run(confirmed);
 }
 
 // ---------------------------------------------------------------------------
