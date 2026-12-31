@@ -35,6 +35,9 @@ import {
 } from "../session_summary.js";
 import { openSessionLog } from "../session_log.js";
 import { startProxy } from "../proxy.js";
+import { createInputOptimizer } from "../optimizer.js";
+import { createContextOptimizer } from "../context/index.js";
+import type { ContextOptimizer } from "../context/index.js";
 import { CatalogRouter } from "../router.js";
 import type { Catalog, Credentials, RunCircuitInfo, XrouterConfig } from "../types.js";
 import type { AgentContext, LaunchOptions, LaunchResult } from "./types.js";
@@ -239,7 +242,7 @@ export async function runAgentSession(
       const routable = family.circuits.filter(
         (c) => c.available && c.enabled && c.adaptor_uid,
       );
-      if (routable.length > 0 && !routable.some((c) => c.zdr_verified)) {
+      if (routable.length > 0 && !routable.some((c) => c.zero_data_retention)) {
         process.stderr.write(
           `[xrouter] zdr_only: family '${family.id}' has no zero-data-retention circuits — its requests will fail.\n`,
         );
@@ -247,6 +250,51 @@ export async function runAgentSession(
     }
   }
   const runLookup = buildRunCircuitLookup(ctx.catalog);
+
+  // Optional llmtrim input optimizer (`input_optimizer` config key).
+  const optimizer = createInputOptimizer(ctx.config.input_optimizer);
+  if (opts.debug && optimizer) {
+    writeDebug(`input optimizer: ${optimizer.name}`);
+  }
+
+  // Router context optimizer (#3763): active only when explicitly
+  // configured. While it is active it owns the wire bytes and the llmtrim
+  // optimizer is suppressed (#3770/#3781) — the proxy enforces that by
+  // giving the contextOptimizer slot precedence.
+  // Why: code_comments/sdk-xrouter/context-optimizer-resurrection.md
+  let contextOptimizer: ContextOptimizer | null = null;
+  if (ctx.config.context_optimizer === "router") {
+    const historianModel = ctx.config.historian_model;
+    if (!historianModel) {
+      process.stderr.write(
+        "[xrouter] context_optimizer is 'router' but historian_model is not set; " +
+          "the context optimizer is disabled. Set it with: " +
+          "xrouter config set historian_model <model>\n",
+      );
+    } else {
+      const plan = await router.resolve(historianModel);
+      const historianTarget = plan?.targets[0] ?? null;
+      if (!historianTarget) {
+        process.stderr.write(
+          `[xrouter] historian_model '${historianModel}' did not resolve to an ` +
+            "available circuit; the context optimizer is disabled.\n",
+        );
+      } else {
+        contextOptimizer = createContextOptimizer({
+          configHome: getConfigDir(),
+          apiBase: ctx.apiBase,
+          getAccessToken: ctx.getAccessToken,
+          historianTarget,
+          recencyTokens: ctx.config.context_recency_tokens,
+          compactThreshold: ctx.config.context_compact_threshold,
+          onDebug: opts.debug ? (entry) => writeDebug(entry) : undefined,
+        });
+        if (opts.debug) {
+          writeDebug(`context optimizer: router (historian via ${historianTarget.model_id})`);
+        }
+      }
+    }
+  }
 
   // The wire is never touched: the proxy routes, bills, and records.
   // Context management belongs to the agent harness.
@@ -270,6 +318,11 @@ export async function runAgentSession(
         : undefined,
     onDebug: opts.debug ? (entry) => writeDebug(entry) : undefined,
     onSessionEvent: (type, data) => sessionLog.log(type, data),
+    optimizer,
+    contextOptimizer,
+    onUpstreamComplete: contextOptimizer
+      ? (info) => contextOptimizer.noteUpstream(info)
+      : undefined,
     onRunComplete: opts.print
       ? undefined
       : (runUid: string, servedIndex: number) => {
@@ -321,6 +374,7 @@ export async function runAgentSession(
       console.log(`Proxy: http://localhost:${runtime.proxyPort} → ${ctx.apiBase}`);
       console.log(`Default model: ${runtime.defaultModel}`);
     }
+    contextOptimizer?.close();
     proxy.close();
     return { exitCode: null, proxyPort: proxy.port };
   }
@@ -383,6 +437,7 @@ export async function runAgentSession(
 
   sessionLog.log("exit", { exit_code: exitCode });
 
+  contextOptimizer?.close();
   proxy.close();
 
   // Session summary (never in --print mode, where history recording is

@@ -29,32 +29,42 @@ export const ROUTING_STRATEGIES: readonly string[] = [
 ];
 
 /**
- * Keys removed when xrouter exited context management: xrouter now routes,
- * bills, and records — it never touches request bodies, and context
- * management belongs to the agent harness.
+ * Valid `input_optimizer` values.
  */
-export const REMOVED_CONFIG_KEYS: readonly string[] = [
-  "input_optimizer",
-  "context_optimizer",
-  "historian_model",
+export const INPUT_OPTIMIZERS: readonly string[] = ["none", "llmtrim"];
+
+/** Valid `context_optimizer` values. */
+export const CONTEXT_OPTIMIZERS: readonly string[] = ["none", "router"];
+
+/** Integer config keys: `config set` and normalize both require a number. */
+export const INTEGER_CONFIG_KEYS: readonly string[] = [
   "context_recency_tokens",
   "context_compact_threshold",
 ];
-
-/** Notice for a config key that no longer exists (set/get/read path). */
-export function removedKeyError(key: string): string {
-  return (
-    `'${key}' was removed from xrouter — context management now belongs to ` +
-    "your agent harness (its built-in compaction, or a plugin you install " +
-    "there). You can delete the key from config.json."
-  );
-}
 
 /** Boolean config keys: `config set` accepts only `true`/`false`. */
 export const BOOLEAN_CONFIG_KEYS: readonly string[] = [
   "zdr_only",
   "prefer_zdr",
 ];
+
+/** Default `context_recency_tokens` (tokens always served verbatim). */
+export const DEFAULT_CONTEXT_RECENCY_TOKENS = 24000;
+
+/** Default `context_compact_threshold` (historian trigger point). */
+export const DEFAULT_CONTEXT_COMPACT_THRESHOLD = 16000;
+
+/** Validate a positive-integer config value. `null` = ok, else error text. */
+export function validatePositiveInteger(
+  value: string,
+  key: string,
+): string | null {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) {
+    return `'${value}' is not a valid ${key} value (positive integer required).`;
+  }
+  return null;
+}
 
 /** Describes one `config.json` key. */
 export interface ConfigKeyInfo {
@@ -85,6 +95,28 @@ export const CONFIG_KEYS: Record<string, ConfigKeyInfo> = {
   zdr_only: {
     default: "false",
     description: "Only route to zero-data-retention circuits (true/false)",
+  },
+  input_optimizer: {
+    default: "none",
+    description: "Prompt trimming before send: " + INPUT_OPTIMIZERS.join(", "),
+  },
+  context_optimizer: {
+    default: "none",
+    description:
+      "Shadow-transcript context optimizer (frozen compaction): " +
+      CONTEXT_OPTIMIZERS.join(", "),
+  },
+  historian_model: {
+    description:
+      "Circuit UID the context optimizer's historian calls route to",
+  },
+  context_recency_tokens: {
+    default: String(DEFAULT_CONTEXT_RECENCY_TOKENS),
+    description: "Tokens always served verbatim by the context optimizer",
+  },
+  context_compact_threshold: {
+    default: String(DEFAULT_CONTEXT_COMPACT_THRESHOLD),
+    description: "Uncompacted-token threshold that triggers a historian run",
   },
   prefer_zdr: {
     default: "true",
@@ -151,13 +183,21 @@ export function validateEnum(
  * write may proceed, else the error text.
  */
 export function validateConfigValue(key: string, value: string): string | null {
-  if (REMOVED_CONFIG_KEYS.includes(key)) return removedKeyError(key);
   if (!(key in CONFIG_KEYS)) return unknownKeyError(key);
   if (CONFIG_KEYS[key].readonly) {
     return `'${key}' is read-only (managed by xrouter).`;
   }
   if (key === "routing_strategy") {
     return validateEnum(value, ROUTING_STRATEGIES, "routing strategy");
+  }
+  if (key === "input_optimizer") {
+    return validateEnum(value, INPUT_OPTIMIZERS, "input optimizer");
+  }
+  if (key === "context_optimizer") {
+    return validateEnum(value, CONTEXT_OPTIMIZERS, "context optimizer");
+  }
+  if (INTEGER_CONFIG_KEYS.includes(key)) {
+    return validatePositiveInteger(value, key);
   }
   if (key === "preferred_country") {
     const normalized = value.trim().toUpperCase();
@@ -206,12 +246,6 @@ export function normalizeConfig(raw: XrouterConfig): NormalizedConfig {
   const config = { version: raw.version ?? 1 } as XrouterConfig;
 
   for (const [key, value] of Object.entries(raw)) {
-    if (REMOVED_CONFIG_KEYS.includes(key)) {
-      // Removed keys load fine (never fatal) but are dropped with a notice
-      // so the user knows to clean up their config.json.
-      warnings.push(removedKeyError(key));
-      continue;
-    }
     if (!CONFIG_KEY_NAMES.includes(key)) {
       warnings.push(unknownKeyError(key));
       continue;
@@ -222,6 +256,29 @@ export function normalizeConfig(raw: XrouterConfig): NormalizedConfig {
   const strategy = config.routing_strategy as string | undefined;
   if (strategy !== undefined) {
     const err = validateEnum(strategy, ROUTING_STRATEGIES, "routing strategy");
+    if (err) throw new Error(`${err} (in config.json)`);
+  }
+  const optimizer = config.input_optimizer as string | undefined;
+  if (optimizer !== undefined) {
+    const err = validateEnum(optimizer, INPUT_OPTIMIZERS, "input optimizer");
+    if (err) throw new Error(`${err} (in config.json)`);
+  }
+  const contextOptimizer = config.context_optimizer as string | undefined;
+  if (contextOptimizer !== undefined) {
+    const err = validateEnum(
+      contextOptimizer,
+      CONTEXT_OPTIMIZERS,
+      "context optimizer",
+    );
+    if (err) throw new Error(`${err} (in config.json)`);
+  }
+  for (const key of INTEGER_CONFIG_KEYS) {
+    const raw = (config as unknown as Record<string, unknown>)[key];
+    if (raw === undefined) continue;
+    const err =
+      typeof raw === "number"
+        ? validatePositiveInteger(String(raw), key)
+        : `'${String(raw)}' is not a valid ${key} value (positive integer required).`;
     if (err) throw new Error(`${err} (in config.json)`);
   }
   for (const key of BOOLEAN_CONFIG_KEYS) {

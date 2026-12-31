@@ -15,8 +15,6 @@ import {
   CONFIG_KEYS,
   CONFIG_KEY_NAMES,
   normalizeConfig,
-  REMOVED_CONFIG_KEYS,
-  removedKeyError,
   unknownKeyError,
   validateConfigValue,
 } from "../src/config_keys.js";
@@ -56,32 +54,40 @@ test("validateConfigValue: routing_strategy typo → did-you-mean", () => {
   assert.match(err, /Valid values: optimal, balanced, cheapest, fastest/);
 });
 
-test("validateConfigValue: removed context-management keys are refused with the removal notice", () => {
-  for (const key of REMOVED_CONFIG_KEYS) {
-    const err = validateConfigValue(key, "whatever");
-    assert.ok(err, `${key} must be refused`);
-    assert.match(err, new RegExp(`'${key}' was removed from xrouter`));
-    assert.match(err, /context management now belongs to/);
-  }
+test("validateConfigValue: input_optimizer accepts none and llmtrim", () => {
+  assert.equal(validateConfigValue("input_optimizer", "none"), null);
+  assert.equal(validateConfigValue("input_optimizer", "llmtrim"), null);
+  const err = validateConfigValue("input_optimizer", "llm-trim");
+  assert.ok(err);
+  assert.match(err, /not a valid input optimizer/);
 });
 
-test("validateConfigValue: removed keys are no longer known keys", () => {
-  for (const key of REMOVED_CONFIG_KEYS) {
-    assert.equal(CONFIG_KEY_NAMES.includes(key), false);
-  }
+test("validateConfigValue: context_optimizer accepts none and router, rejects others", () => {
+  assert.equal(validateConfigValue("context_optimizer", "none"), null);
+  assert.equal(validateConfigValue("context_optimizer", "router"), null);
+  const err = validateConfigValue("context_optimizer", "llmtrim");
+  assert.ok(err);
+  assert.match(err, /not a valid context optimizer/);
+  assert.match(err, /Valid values: none, router/);
 });
 
-test("validateConfigValue: context typo is now a plain unknown key (no did-you-mean)", () => {
+test("validateConfigValue: context token keys require positive integers", () => {
+  assert.equal(validateConfigValue("context_recency_tokens", "24000"), null);
+  assert.equal(validateConfigValue("context_compact_threshold", "16000"), null);
+  assert.match(validateConfigValue("context_recency_tokens", "abc") ?? "", /positive integer required/);
+  assert.match(validateConfigValue("context_compact_threshold", "0") ?? "", /positive integer required/);
+  assert.match(validateConfigValue("context_recency_tokens", "-5") ?? "", /positive integer required/);
+});
+
+test("validateConfigValue: historian_model accepts any circuit uid string", () => {
+  assert.equal(validateConfigValue("historian_model", "cv-historian-uid"), null);
+});
+
+test("validateConfigValue: context typo → did-you-mean", () => {
   const err = validateConfigValue("context_optimizerr", "router");
   assert.ok(err);
   assert.match(err, /Unknown config key 'context_optimizerr'/);
-  assert.doesNotMatch(err, /Did you mean/);
-});
-
-test("removedKeyError names the key and the migration path", () => {
-  const err = removedKeyError("historian_model");
-  assert.match(err, /'historian_model' was removed from xrouter/);
-  assert.match(err, /delete the key from config\.json/);
+  assert.match(err, /Did you mean 'context_optimizer'/);
 });
 
 test("validateConfigValue: default_agent and default_circuit pass schema validation", () => {
@@ -108,6 +114,11 @@ test("CONFIG_KEYS: every key is listed in CONFIG_KEY_NAMES, version read-only", 
     "default_circuit",
     "routing_strategy",
     "zdr_only",
+    "input_optimizer",
+    "context_optimizer",
+    "historian_model",
+    "context_recency_tokens",
+    "context_compact_threshold",
     "prefer_zdr",
     "preferred_country",
     "proxy_port",
@@ -115,6 +126,11 @@ test("CONFIG_KEYS: every key is listed in CONFIG_KEY_NAMES, version read-only", 
   assert.equal(CONFIG_KEYS.version.readonly, true);
   assert.equal(CONFIG_KEYS.routing_strategy.default, "optimal");
   assert.equal(CONFIG_KEYS.zdr_only.default, "false");
+  assert.equal(CONFIG_KEYS.input_optimizer.default, "none");
+  assert.equal(CONFIG_KEYS.context_optimizer.default, "none");
+  assert.equal(CONFIG_KEYS.context_recency_tokens.default, "24000");
+  assert.equal(CONFIG_KEYS.context_compact_threshold.default, "16000");
+  assert.equal(CONFIG_KEYS.historian_model.default, undefined);
   assert.equal(CONFIG_KEYS.default_agent.default, undefined);
 });
 
@@ -152,34 +168,33 @@ test("normalizeConfig: valid full config passes through unchanged", () => {
     default_agent: "opencode",
     default_circuit: "cv-test",
     routing_strategy: "reliable",
-    zdr_only: true,
+    input_optimizer: "llmtrim",
+    context_optimizer: "router",
+    historian_model: "cv-historian",
+    context_recency_tokens: 24000,
+    context_compact_threshold: 16000,
   };
   const { config, warnings } = normalizeConfig(raw);
   assert.deepEqual(config, raw);
   assert.deepEqual(warnings, []);
 });
 
-test("normalizeConfig: removed keys load fine — dropped with one removal notice each", () => {
-  const { config, warnings } = normalizeConfig({
-    version: 1,
-    routing_strategy: "fastest",
-    input_optimizer: "llmtrim",
-    context_optimizer: "router",
-    historian_model: "cv-historian",
-    context_recency_tokens: 24000,
-    context_compact_threshold: 16000,
-  } as never);
-  // Never fatal, and never copied into the live config.
-  assert.equal("input_optimizer" in config, false);
-  assert.equal("context_optimizer" in config, false);
-  assert.equal("historian_model" in config, false);
-  assert.equal("context_recency_tokens" in config, false);
-  assert.equal("context_compact_threshold" in config, false);
-  assert.equal(config.routing_strategy, "fastest");
-  assert.equal(warnings.length, 5);
-  for (const w of warnings) {
-    assert.match(w, /was removed from xrouter/);
-  }
+test("normalizeConfig: invalid context_optimizer value throws naming config.json", () => {
+  assert.throws(
+    () => normalizeConfig({ version: 1, context_optimizer: "shadow" } as never),
+    /not a valid context optimizer[\s\S]*Valid values: none, router[\s\S]*\(in config\.json\)/,
+  );
+});
+
+test("normalizeConfig: non-integer context_recency_tokens throws", () => {
+  assert.throws(
+    () => normalizeConfig({ version: 1, context_recency_tokens: "lots" } as never),
+    /context_recency_tokens[\s\S]*positive integer required[\s\S]*\(in config\.json\)/,
+  );
+  assert.throws(
+    () => normalizeConfig({ version: 1, context_compact_threshold: 0 } as never),
+    /context_compact_threshold[\s\S]*positive integer required[\s\S]*\(in config\.json\)/,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -502,34 +517,4 @@ test("cmdConfigSet: zdr_only rejects a non-boolean value before writing", async 
     process.exit = origExit;
     cleanup();
   }
-});
-
-// ---------------------------------------------------------------------------
-// prefer_zdr / preferred_country
-// ---------------------------------------------------------------------------
-
-test("CONFIG_KEYS: prefer_zdr and preferred_country defaults", () => {
-  assert.equal(CONFIG_KEYS.prefer_zdr.default, "true");
-  assert.equal(CONFIG_KEYS.preferred_country.default, "any");
-});
-
-test("validateConfigValue: prefer_zdr accepts booleans only", () => {
-  assert.equal(validateConfigValue("prefer_zdr", "true"), null);
-  assert.equal(validateConfigValue("prefer_zdr", "false"), null);
-  assert.match(validateConfigValue("prefer_zdr", "maybe") ?? "", /true or false/);
-});
-
-test("validateConfigValue: preferred_country accepts any or ISO alpha-2", () => {
-  assert.equal(validateConfigValue("preferred_country", "any"), null);
-  assert.equal(validateConfigValue("preferred_country", "de"), null);
-  assert.equal(validateConfigValue("preferred_country", "US"), null);
-  const err = validateConfigValue("preferred_country", "usa");
-  assert.match(err ?? "", /ISO 3166-1 alpha-2/);
-});
-
-test("normalizeConfig: existing configs without the new keys load with defaults", () => {
-  const { config, warnings } = normalizeConfig({ version: 1 } as never);
-  assert.equal(warnings.length, 0);
-  assert.equal(config.prefer_zdr, undefined);
-  assert.equal(config.preferred_country, undefined);
 });

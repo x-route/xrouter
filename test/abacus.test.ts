@@ -51,7 +51,7 @@ function fixtureCatalog(): Catalog {
             version_uid: "cv-gpt-fast",
             version_state: "RUNNING",
             adaptor_uid: "ad-1",
-            zdr_verified: true,
+            zero_data_retention: true,
             declared_countries: [],
             detected_countries: [],
             name: "gpt-fast",
