@@ -13,36 +13,58 @@
 export interface Palette {
   bold: string;
   dim: string;
+  underline: string;
   green: string;
   red: string;
   yellow: string;
   cyan: string;
   blue: string;
+  magenta: string;
+  white: string;
   gray: string;
+  /** Bright accents (ANSI 90–97 range) for hierarchy within one hue. */
+  brightGreen: string;
+  brightBlue: string;
+  brightCyan: string;
+  brightMagenta: string;
   reset: string;
 }
 
 const FULL: Palette = {
   bold: "\x1b[1m",
   dim: "\x1b[2m",
+  underline: "\x1b[4m",
   green: "\x1b[32m",
   red: "\x1b[31m",
   yellow: "\x1b[33m",
   cyan: "\x1b[36m",
   blue: "\x1b[34m",
+  magenta: "\x1b[35m",
+  white: "\x1b[37m",
   gray: "\x1b[90m",
+  brightGreen: "\x1b[92m",
+  brightBlue: "\x1b[94m",
+  brightCyan: "\x1b[96m",
+  brightMagenta: "\x1b[95m",
   reset: "\x1b[0m",
 };
 
 const PLAIN: Palette = {
   bold: "",
   dim: "",
+  underline: "",
   green: "",
   red: "",
   yellow: "",
   cyan: "",
   blue: "",
+  magenta: "",
+  white: "",
   gray: "",
+  brightGreen: "",
+  brightBlue: "",
+  brightCyan: "",
+  brightMagenta: "",
   reset: "",
 };
 
