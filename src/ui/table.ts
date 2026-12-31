@@ -39,24 +39,52 @@ export interface TableColumn {
   values: string[];
   truncatable?: boolean;
   minWidth?: number;
+  /** Right-align the column (numerics). Default is left. */
+  align?: "left" | "right";
 }
 
-/** Print a formatted table with dynamic column widths that fit the terminal. */
-export function printTable(columns: TableColumn[]): void {
-  // Piped stdout has no column count (undefined), so fall back to an
-  // infinite width: piped output keeps natural column widths and is
-  // never truncated — machines and `less` get the full data.
-  const termWidth = process.stdout.columns ?? Number.POSITIVE_INFINITY;
+/** Options for the headless table renderer. */
+export interface RenderTableOptions {
+  /**
+   * Terminal width for truncation. Piped streams have no `columns`, so
+   * the default of `Infinity` keeps natural widths — machines and
+   * `less` get the full data.
+   */
+  termWidth?: number;
+  /**
+   * Values for a summary row appended after a second separator (the
+   * `totals` row): one per column, null to leave a cell empty. Padded
+   * with the same widths and alignment as the data rows.
+   */
+  totalsValues?: (string | null)[];
+}
+
+/**
+ * Render a table into plain lines (the headless core every surface
+ * shares — stdout prints, stderr summaries, tests). No printing, no
+ * stream access; colors come from the caller when a surface wants them.
+ */
+export function renderTableLines(
+  columns: TableColumn[],
+  opts: RenderTableOptions = {},
+): string[] {
+  const termWidth = opts.termWidth ?? Number.POSITIVE_INFINITY;
   const gap = 2;
   const numCols = columns.length;
   const totalGap = (numCols - 1) * gap;
 
-  const naturalWidths = columns.map((col) => {
+  const naturalWidths = columns.map((col, i) => {
     const valMax =
       col.values.length > 0
         ? Math.max(...col.values.map((v) => stripAnsi(v).length))
         : 0;
-    return Math.max(col.header.length, valMax);
+    // Totals cells widen their columns rather than being truncated —
+    // "0.207 cr billed (wallet)" must not lose its tail to a dial
+    // column that only ever held "—".
+    const totalsCell = opts.totalsValues?.[i];
+    const totalsMax =
+      totalsCell != null ? stripAnsi(totalsCell).length : 0;
+    return Math.max(col.header.length, valMax, totalsMax);
   });
 
   const totalNatural = naturalWidths.reduce((a, b) => a + b, 0) + totalGap;
@@ -88,34 +116,52 @@ export function printTable(columns: TableColumn[]): void {
     return plain.slice(0, cut) + "…";
   };
 
-  const headerRow = columns
-    .map((col, i) => {
-      const w = widths[i];
-      return stripAnsi(col.header).length > w
-        ? truncate(col.header, w).padEnd(w)
-        : col.header.padEnd(w);
-    })
-    .join("  ");
-
-  const separator = widths.map((w) => "─".repeat(w)).join("  ");
-
   // Trailing whitespace helps nobody: piped output stays clean and diffable.
   const trimTrail = (s: string): string => s.replace(/\s+$/, "");
 
-  console.log(trimTrail(headerRow));
-  console.log(separator);
+  // ANSI-aware: pad by the *visible* length, so colored values (uid
+  // dimmed, states flagged) keep column alignment — String.padEnd would
+  // count escape bytes and under-pad.
+  const padCell = (value: string, i: number): string => {
+    const w = widths[i];
+    const plain = stripAnsi(value);
+    if (plain.length > w) {
+      return truncate(value, w);
+    }
+    const pad = " ".repeat(w - plain.length);
+    return columns[i].align === "right" ? pad + value : value + pad;
+  };
 
-  const numRows = Math.max(...columns.map((c) => c.values.length));
-  for (let row = 0; row < numRows; row++) {
-    const cells = columns.map((col, i) => {
-      const w = widths[i];
-      const val = col.values[row] ?? "";
-      const plainLen = stripAnsi(val).length;
-      if (plainLen > w) {
-        return truncate(val, w).padEnd(w);
-      }
-      return val + " ".repeat(w - plainLen);
-    });
-    console.log(trimTrail(cells.join("  ")));
+  const rows: string[][] = [
+    columns.map((col, i) => padCell(col.header, i)),
+    ...columns[0].values.map((_, row) =>
+      columns.map((col, i) => padCell(col.values[row] ?? "", i)),
+    ),
+  ];
+  if (opts.totalsValues) {
+    rows.push(columns.map((col, i) => padCell(opts.totalsValues![i] ?? "", i)));
+  }
+
+  const separator = trimTrail(widths.map((w) => "─".repeat(w)).join("  "));
+
+  const lines: string[] = [trimTrail(rows[0].join("  "))];
+  lines.push(separator);
+  const dataRows = rows.length - (opts.totalsValues ? 2 : 1);
+  for (let row = 1; row < rows.length; row += 1) {
+    if (opts.totalsValues && row === dataRows + 1) {
+      // The totals row sits under a second, full separator.
+      lines.push(separator);
+    }
+    lines.push(trimTrail(rows[row].join("  ")));
+  }
+  return lines;
+}
+
+/** Print a formatted table with dynamic column widths that fit the terminal. */
+export function printTable(columns: TableColumn[]): void {
+  for (const line of renderTableLines(columns, {
+    termWidth: process.stdout.columns,
+  })) {
+    console.log(line);
   }
 }

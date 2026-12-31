@@ -25,6 +25,7 @@ import {
 import type { ApiCreditPack, ApiWallet } from "./api.js";
 import { withSpinner } from "./spinner.js";
 import { printFootnote, printTable } from "./ui/table.js";
+import { printHeader } from "./ui/header.js";
 import { confirm } from "./ui/confirm.js";
 import { printStepDone } from "./ui/banner.js";
 import { fuzzySelect, type ModelCandidate } from "./ui/picker.js";
@@ -95,6 +96,7 @@ async function cmdBalance(): Promise<void> {
     console.log(JSON.stringify(wallet, null, 2));
     return;
   }
+  printHeader("Wallet", "balance and earnings in credits");
   printBalance(wallet);
 }
 

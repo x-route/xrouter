@@ -82,6 +82,7 @@ import { promptMenu, type MenuRow } from "./ui/menu.js";
 import { withSpinner } from "./spinner.js";
 import { printBanner, printStepDone } from "./ui/banner.js";
 import { printFootnote, printTable, stripAnsi, type TableColumn } from "./ui/table.js";
+import { printHeader } from "./ui/header.js";
 import { palette } from "./ui/color.js";
 import { confirm } from "./ui/confirm.js";
 import { isJsonMode, setGlobalFlags } from "./ui/mode.js";
@@ -648,6 +649,8 @@ async function cmdAuthStatus(): Promise<void> {
     process.exit(1);
   }
 
+  printHeader("Auth status");
+
   let username = creds.user_uid;
   try {
     const res = await fetch(`${creds.api_base}/api/users/token`, {
@@ -1045,6 +1048,8 @@ export async function cmdContextList(): Promise<void> {
     return;
   }
 
+  printHeader("Context sessions");
+
   const rows = sessions.map((s) => ({
     uid: `${C.dim}${s.session_uid}${C.reset}`,
     model: s.model_id ?? "—",
@@ -1183,6 +1188,8 @@ export async function cmdContextStats(): Promise<void> {
     console.log(JSON.stringify(stats, null, 2));
     return;
   }
+
+  printHeader("Context ledger", "cumulative — survives session purges");
 
   console.log(`Turns Served          ${stats.turns}`);
   console.log(
