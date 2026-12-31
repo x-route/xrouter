@@ -15,6 +15,7 @@ import {
   findCatalogCircuit,
   formatCreditsPerMillion,
   formatUsdPerMillion,
+  CatalogUnavailableError,
   loadCatalog,
   resolveDefaultModel,
   usdPerMillion,
@@ -143,6 +144,114 @@ test("loadCatalog: resolves manifest circuits into a catalog", async () => {
     mock.cleanup();
     cleanup();
   }
+});
+
+
+test("loadCatalog: platform 429 with a cache serves it and names the throttle", async () => {
+  const { cleanup } = withTempConfigHome();
+  const good = mockFetch(routes());
+  try {
+    // Prime the cache with a healthy resolve.
+    await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T00:00:00Z"),
+    });
+  } finally {
+    good.cleanup();
+  }
+
+  // Every API call answers 429 — the per-IP throttle shape.
+  const throttled = mockFetch(throttledRoutes());
+  const stderrWrites: string[] = [];
+  const savedWrite = process.stderr.write.bind(process.stderr);
+  (process.stderr as unknown as { write: unknown }).write = ((
+    chunk: string | Uint8Array,
+  ) => {
+    stderrWrites.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  stderrWrites.length = 0;
+  try {
+    const catalog = await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-02T00:00:00Z"),
+      refresh: true,
+    });
+    // The rate-limit branch serves the stale cache instead of throwing:
+    // the primed catalog comes back whole.
+    assert.equal(catalog.families.length, 1);
+    assert.equal(catalog.families[0].circuits[0].available, true);
+    assert.equal(circuitGenerationIs(catalog), "2026-01-01T00:00:00.000Z");
+  } finally {
+    (process.stderr as unknown as { write: unknown }).write = savedWrite;
+    throttled.cleanup();
+    cleanup();
+    assert.ok(
+      stderrWrites.some((text) => text.includes("Rate limited (HTTP 429)")),
+      "rate-limit notice printed",
+    );
+    assert.equal(stderrWrites.filter((t) => t.includes("Rate limited")).length, 1);
+  }
+});
+
+/** Every known resolve route answering the per-IP throttle shape. */
+function throttledRoutes() {
+  const fourTwoNine = { status: 429, json: { message: "Too Many Requests" } };
+  const keys = [
+    "GET /api/circuits/c-test",
+    "GET /api/circuits/c-test/primary",
+    "GET /api/circuit-adaptors/by-circuit-version/cv-test",
+    "GET /api/circuit-versions/cv-test/circuit-pricing",
+    "GET /api/circuit-versions/cv-test/stats",
+    "GET /api/circuits/attributes",
+    "GET /api/users/usr-test",
+  ];
+  return Object.fromEntries(keys.map((k) => [k, fourTwoNine]));
+}
+
+function circuitGenerationIs(catalog: Catalog): string {
+  return catalog.generated_at;
+}
+
+test("loadCatalog: platform 429 with no cache shows the notice and throws", async () => {
+  const { cleanup } = withTempConfigHome();
+  const throttled = mockFetch(throttledRoutes());
+  const stderrWrites: string[] = [];
+  const savedWrite = process.stderr.write.bind(process.stderr);
+  (process.stderr as unknown as { write: unknown }).write = ((
+    chunk: string | Uint8Array,
+  ) => {
+    stderrWrites.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  try {
+    await loadCatalog({
+      apiBase: API,
+      token: "token",
+      manifest: makeManifest(),
+      now: new Date("2026-01-01T00:00:00Z"),
+    });
+    assert.fail("expected CatalogUnavailableError");
+  } catch (err) {
+    assert.ok(err instanceof CatalogUnavailableError, String(err));
+    assert.equal((err as CatalogUnavailableError).rateLimited, true);
+  } finally {
+    (process.stderr as unknown as { write: unknown }).write = savedWrite;
+    throttled.cleanup();
+    cleanup();
+  }
+  assert.ok(
+    stderrWrites.some((text) => text.includes("Rate limited (HTTP 429)")),
+    "notice printed before the throw",
+  );
+  assert.ok(
+    stderrWrites.some((text) => text.includes("no cached catalog to serve")),
+    "fatal-branch detail wording",
+  );
 });
 
 test("loadCatalog: uses cache on second call", async () => {

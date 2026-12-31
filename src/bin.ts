@@ -21,6 +21,7 @@ import {
 } from "./auth.js";
 import { log } from "./log.js";
 import {
+  CatalogUnavailableError,
   formatCircuitDescription,
   formatCreditsPerMillion,
   formatLatency,
@@ -2430,6 +2431,12 @@ async function main(): Promise<void> {
     await program.parseAsync(process.argv);
     await offerUpdate(scan);
   } catch (err) {
+    // CatalogUnavailableError already rendered its full notice (rate-limit
+    // block, hints) at the catalog boundary — re-printing a one-line
+    // `error:` under it is noise. Exit non-zero and let the notice speak.
+    if (err instanceof CatalogUnavailableError) {
+      process.exit(1);
+    }
     console.error(`error: ${(err as Error).message}`);
     await offerUpdate(scan);
     process.exit(1);
