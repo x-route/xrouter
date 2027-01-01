@@ -491,21 +491,16 @@ export interface OpenCodeModel {
    * generations.
    */
   reasoning?: boolean;
-  /**
-   * V2 config shape: the effort selector's values. `reasoning: true`
-   * alone only sets supported=true in opencode2's Nu() — the picker
-   * list itself is built from these entries (Zbe → a$ chain in the V2
-   * bundle): `[{type: "effort", values: ["low","medium","high"]}]`.
-   * opencode's built-in models wire their variants identically.
-   */
-  reasoning_options?: Array<{
-    type: "effort";
-    values?: string[];
-  }>;
   capabilities?: {
     tools?: boolean;
     temperature?: boolean;
-    reasoning?: { supported: boolean };
+    /**
+     * `supported` is the V1 shape; `effort` is V2's (models.dev v2)
+     * control — V2 builds the effort picker's variants from the levels
+     * (capabilities.reasoning.effort); a bare supported never mints a
+     * picker entry.
+     */
+    reasoning?: { supported: boolean; effort?: string[] };
     input?: string[];
     output?: string[];
   };
