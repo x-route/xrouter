@@ -38,6 +38,7 @@ function snapshotBody(overrides: Partial<Snapshot> = {}): Snapshot {
             adaptor_uid: "ca-a",
             available: true,
             zdr_verified: true,
+            reasoning: true,
             declared_countries: [],
             detected_countries: ["US"],
             name: "glm-5-3-novita",
@@ -60,6 +61,7 @@ function snapshotBody(overrides: Partial<Snapshot> = {}): Snapshot {
             adaptor_uid: null,
             available: false,
             zdr_verified: false,
+            reasoning: false,
             declared_countries: [],
             detected_countries: [],
             name: "glm-5-3-old",
@@ -118,6 +120,9 @@ test("snapshotToCatalog: merges rows and carries curated manifest facts", () => 
   const running = family.circuits.find((c) => c.circuit_uid === "c-a")!;
   assert.equal(running.available, true);
   assert.equal(running.zdr_verified, true);
+  // Reasoning flag flows from the circuit's declared inputs (effort
+  // stepper support), verbatim.
+  assert.equal(running.reasoning, true);
   assert.equal(running.pricing?.input_per_token, 1e-6);
   assert.equal(running.detected_countries[0], "US");
   // Curated weight from the manifest survives the sweep:

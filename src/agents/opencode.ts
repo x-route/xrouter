@@ -107,13 +107,26 @@ export function buildOpenCodeConfig(
 
   for (const family of catalog.families) {
     const meta = modelMetaFields(family.meta);
+    // Effort controls show only when a member actually accepts an effort
+    // param (the circuit's declared inputs, from the snapshot) — never a
+    // fabricated capability claim. Any-member is the rule: auto-route
+    // may pick the reasoning member, and a non-reasoning member drops
+    // the param at the circuit boundary (harmless).
+    const familyReasoning = family.circuits.some((c) => c.reasoning === true);
 
     // Fake family-router model. The proxy recognizes the family id in the
     // request's `model` field and routes to a real circuit.
     const routerModel: OpenCodeModel = {
       name: `[${family.name}] Auto Route`,
       family: family.id,
+      reasoning: familyReasoning,
       ...meta,
+      // V1 CLI shape (opencode) reads the nested capability; V2 reads
+      // the flat flag above — one config serves both generations.
+      capabilities: {
+        ...(meta.capabilities ?? {}),
+        reasoning: { supported: familyReasoning },
+      },
     };
     const floor = familyPriceFloorForOpenCode(family);
     if (floor) {
@@ -130,7 +143,12 @@ export function buildOpenCodeConfig(
       const model: OpenCodeModel = {
         name: circuitModelName(family.name, circuitDisplayName(circuit)),
         family: family.id,
+        reasoning: circuit.reasoning === true,
         ...meta,
+        capabilities: {
+          ...(meta.capabilities ?? {}),
+          reasoning: { supported: circuit.reasoning === true },
+        },
       };
       if (circuit.pricing) {
         model.cost = {

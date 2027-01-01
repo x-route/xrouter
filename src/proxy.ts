@@ -724,12 +724,19 @@ function openAiModelsList(catalog: Catalog): {
     );
     if (routable.length === 0) continue;
     const vendors = [...new Set(routable.map((c) => c.owner_username))];
+    // Reasoning effort support, from the circuits' declared inputs (the
+    // snapshot carries it). Emitting `supported_parameters` incl.
+    // "reasoning" makes abacus tag the model and offer its effort
+    // stepper; the chosen reasoning_effort then bridges to the vendor
+    // via the circuit's own param inputs.
+    const familyReasoning = routable.some((c) => c.reasoning === true);
     data.push({
       id: `${family.id}${ROUTER_BADGE}`,
       object: "model",
       owned_by: "modelworks",
       name: family.name,
       description: `auto-routes ${routable.length} circuit${routable.length === 1 ? "" : "s"} from: ${vendors.join(", ")}`,
+      ...(familyReasoning ? { supported_parameters: ["reasoning"] } : {}),
     });
     for (const circuit of routable) {
       data.push({
@@ -738,6 +745,9 @@ function openAiModelsList(catalog: Catalog): {
         owned_by: "modelworks",
         name: `${circuit.owner_username}/${circuit.name}`,
         description: "specific circuit — bypasses auto-route",
+        ...(circuit.reasoning === true
+          ? { supported_parameters: ["reasoning"] }
+          : {}),
       });
     }
   }

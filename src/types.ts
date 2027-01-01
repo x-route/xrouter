@@ -134,6 +134,14 @@ export interface CatalogCircuit {
    */
   zdr_verified?: boolean;
   /**
+   * Whether the circuit accepts a reasoning-effort request param —
+   * derived server-side from the circuit's own declared inputs
+   * (reasoning_effort / thinking / enable_thinking). Absent/false on
+   * legacy manifest rows; drives the harness effort pickers (opencode
+   * `reasoning: true` model flag, abacus supported_parameters).
+   */
+  reasoning?: boolean;
+  /**
    * Countries where this circuit's endpoints are hosted, author-declared
    * (`provider.regions` in circuit.json — authoritative). ISO alpha-2 codes.
    */
@@ -475,6 +483,14 @@ export interface OpenCodeMcpServer {
 export interface OpenCodeModel {
   name: string;
   family?: string;
+  /**
+   * V2 config shape (opencode2 SDK): flat per-model reasoning flag — set
+   * it and opencode2 shows the effort stepper (low/medium/high) and
+   * sends reasoning_effort in the body. Alongside the V1 nested
+   * capabilities.reasoning.supported so one config serves both CLI
+   * generations.
+   */
+  reasoning?: boolean;
   capabilities?: {
     tools?: boolean;
     temperature?: boolean;
