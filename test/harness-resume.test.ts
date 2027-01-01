@@ -221,17 +221,18 @@ test("resumeArgsFor: harness-native resume flags", () => {
   assert.deepEqual(resumeArgsFor("abacus", "93c3"), ["-r", "93c3"]);
 });
 
-test("renderResumeBlock: id, title, and the resume gesture", () => {
+test("renderResumeBlock: section style with id, title, and the resume gesture", () => {
   const block = renderResumeBlock("opencode", {
     id: "ses_x",
     title: "hi",
     updatedAtMs: 1,
   });
   assert.ok(block);
-  assert.match(block, /Last opencode session:/);
-  assert.match(block, /ses_x/);
-  assert.match(block, /hi/);
-  assert.match(block, /xrouter ses_x/);
+  // Own section: opens with a blank line, label column like the
+  // optimizer block (22-char continuation indent).
+  assert.ok(block.startsWith("\n"));
+  assert.match(block, /^  session resume {6}last opencode session ses_x · hi$/m);
+  assert.match(block, /^ {22}xrouter ses_x$/m);
 });
 
 test("renderResumeBlock: untitled sessions still render", () => {
@@ -240,6 +241,6 @@ test("renderResumeBlock: untitled sessions still render", () => {
     updatedAtMs: null,
   });
   assert.ok(block);
-  assert.match(block, /Last abacus session: 93c3fdf8/);
+  assert.match(block, /last abacus session 93c3fdf8/);
   assert.doesNotMatch(block, /·/);
 });
