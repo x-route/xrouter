@@ -10,7 +10,7 @@ import {
   writeSnapshotCache,
   type Snapshot,
 } from "../src/snapshot.js";
-import { loadCatalog } from "../src/catalog.js";
+import { browseVisibleCircuits, loadCatalog } from "../src/catalog.js";
 import { mockFetch, withTempConfigHome, type MockResponse } from "./helpers.js";
 import type { Manifest } from "../src/types.js";
 
@@ -357,3 +357,23 @@ test("fetchSnapshot: 304 / 404 / failure mapping", async () => {
   }
 });
 
+// ---------------------------------------------------------------------------
+// Browse-view tombstone filtering
+// ---------------------------------------------------------------------------
+
+test("browseVisibleCircuits: hides deprecated tombstones unless asked", () => {
+  const merged = snapshotToCatalog(snapshotBody(), manifest());
+  const family = merged.families[0];
+  // Default: shopping surface shows only routable members.
+  const visible = browseVisibleCircuits(family.circuits);
+  assert.equal(visible.length, 1);
+  assert.equal(visible[0].circuit_uid, "c-a");
+  // --show-deprecated opts back in — the dated tombstone returns.
+  const all = browseVisibleCircuits(family.circuits, true);
+  assert.equal(all.length, 2);
+  assert.equal(all.find((c) => c.circuit_uid === "c-dead")?.version_state, "DEPRECATED");
+  // A family whose only member is a tombstone renders nothing (the view
+  // layer drops the empty family).
+  const onlyTomb = family.circuits.filter((c) => c.circuit_uid === "c-dead");
+  assert.equal(browseVisibleCircuits(onlyTomb).length, 0);
+});

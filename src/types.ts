@@ -126,6 +126,14 @@ export interface CatalogCircuit {
   /** Whether the circuit/provider retains no request data. */
   zero_data_retention: boolean;
   /**
+   * Platform-VERIFIED ZDR (circuit attribute zdr_status === "verified_true").
+   * Optional companion to zero_data_retention pre-shipped by the snapshot
+   * client (PR #78) ahead of the full verified-everywhere rename: snapshot
+   * rows fill both spellings; legacy resolved rows only zero_data_retention.
+   * The rename makes this required and drops zero_data_retention.
+   */
+  zdr_verified?: boolean;
+  /**
    * Countries where this circuit's endpoints are hosted, author-declared
    * (`provider.regions` in circuit.json — authoritative). ISO alpha-2 codes.
    */
