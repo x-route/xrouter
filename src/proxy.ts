@@ -17,6 +17,7 @@
 
 import http from "node:http";
 
+import { readReasoningParams } from "./reasoning.js";
 import type {
   Catalog,
   ProxyHandle,
@@ -52,6 +53,14 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
     string,
     { requests: number; inputBytes: number; outputBytes: number }
   >();
+
+  /**
+   * Reasoning-effort receipts for the exit summary: per-effort-level
+   * request counts (the harness picker's choice) plus a bucket for the
+   * other control keys (thinking / enable_thinking).
+   */
+  const reasoningEffortCounts = new Map<string, number>();
+  let reasoningOtherRequests = 0;
   return new Promise((resolve, reject) => {
     const server = http.createServer(async (req, res) => {
       const startTime = Date.now();
@@ -246,6 +255,17 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           }
         }
 
+        // Reasoning receipt (effort picker etc): read from the final
+        // wire body, after any optimizer rewrite — log-only, the body
+        // is never touched here.
+        const reasoningParams = readReasoningParams(body);
+        const reasoningReceipt =
+          reasoningParams?.effort !== undefined
+            ? reasoningParams.effort
+            : reasoningParams
+              ? "(set)"
+              : null;
+
         debug(`→ forwarded to ${targetUrl.href}`);
 
         // Build forwarded headers — strip client auth + host, inject our own.
@@ -296,6 +316,7 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           opts.onSessionEvent?.("route", {
             model: routedModel,
             targets: routeTargets.map((t) => t.model_id),
+            ...(reasoningReceipt ? { reasoning: reasoningReceipt } : {}),
           });
         }
 
@@ -447,7 +468,18 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
           served_index: servedIndex,
           status: upstream.status,
           duration_ms: Date.now() - startTime,
+          ...(reasoningReceipt ? { reasoning: reasoningReceipt } : {}),
         });
+        if (reasoningParams) {
+          if (reasoningParams.effort !== undefined) {
+            reasoningEffortCounts.set(
+              reasoningParams.effort,
+              (reasoningEffortCounts.get(reasoningParams.effort) ?? 0) + 1,
+            );
+          } else {
+            reasoningOtherRequests += 1;
+          }
+        }
 
         // Tally the served circuit for the exit summary (#3811).
         let tallyRow: { requests: number; inputBytes: number; outputBytes: number } | null = null;
@@ -614,6 +646,10 @@ export function startProxy(opts: ProxyOptions): Promise<ProxyHandle> {
             inputTokens: Math.ceil(row.inputBytes / 4),
             outputTokens: Math.ceil(row.outputBytes / 4),
           })),
+        reasoningCounts: () => ({
+          effort: Object.fromEntries(reasoningEffortCounts),
+          other: reasoningOtherRequests,
+        }),
       });
     };
 

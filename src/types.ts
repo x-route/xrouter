@@ -365,6 +365,15 @@ export interface ProxyHandle {
     inputTokens: number;
     outputTokens: number;
   }>;
+  /**
+   * Reasoning-effort receipts: per effort level the number of served
+   * requests that carried it (the harness picker's choice), plus a
+   * count for the other control keys (thinking / enable_thinking).
+   */
+  reasoningCounts: () => {
+    effort: Record<string, number>;
+    other: number;
+  };
 }
 
 /** Result of running an optimizer over one request body. */

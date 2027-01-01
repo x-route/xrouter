@@ -557,6 +557,7 @@ export async function runAgentSession(
       ctx.catalog,
       {
         wireTally: proxy.servedTally(),
+        reasoningCounts: proxy.reasoningCounts(),
         walletBilledCredits,
         optimizerSnapshot: contextOptimizer?.getSnapshot() ?? null,
         inputOptimizer: ctx.config.input_optimizer ?? "none",
