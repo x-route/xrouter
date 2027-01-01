@@ -255,6 +255,36 @@ test("derive: a zero-token ledger row adopts the wire tally and is marked ≈", 
   assert.equal(summary.walletBilledCredits, 0.121);
 });
 
+test("render: effort-picker receipts list per-level counts", () => {
+  const events: MetricsEvent[] = [];
+  const summary = deriveSessionSummary(events, 0, 3, catalog(), {
+    wireTally: [],
+    walletBilledCredits: null,
+    optimizerSnapshot: null,
+    inputOptimizer: "none",
+    reasoningCounts: { effort: { high: 3, medium: 1 }, other: 2 },
+  });
+  const text = renderSessionSummary(summary);
+  assert.ok(
+    text.includes("reasoning effort") && text.includes("high ×3"),
+    `receipt line missing:\n${text}`,
+  );
+  assert.ok(text.includes("medium ×1"));
+  assert.ok(text.includes("other keys ×2"));
+});
+
+test("render: no reasoning receipts, no line", () => {
+  const events: MetricsEvent[] = [];
+  const summary = deriveSessionSummary(events, 0, 0, catalog(), {
+    wireTally: [],
+    walletBilledCredits: null,
+    optimizerSnapshot: null,
+    inputOptimizer: "none",
+  });
+  const text = renderSessionSummary(summary);
+  assert.ok(!text.includes("reasoning effort"), `unexpected line:\n${text}`);
+});
+
 test("derive: a tally-only circuit becomes a row when no run record landed", () => {
   const events: MetricsEvent[] = [];
   const summary = deriveSessionSummary(events, 0, 4, catalog(), {

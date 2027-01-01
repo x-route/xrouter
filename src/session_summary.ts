@@ -68,6 +68,8 @@ export interface SessionSummaryExtras {
   optimizerSnapshot: ContextOptimizerSnapshot | null;
   /** The configured input optimizer (shown when the context one is off). */
   inputOptimizer: InputOptimizerName | "none";
+  /** Effort-picker receipts: per-level request counts + other-key requests. */
+  reasoningCounts?: { effort: Record<string, number>; other: number };
 }
 
 /** The whole session summary (derived; never persisted). */
@@ -89,6 +91,8 @@ export interface SessionSummary {
   avgDurationMs: number | null;
   optimizer: SessionSummaryExtras["optimizerSnapshot"];
   inputOptimizer: InputOptimizerName | "none";
+  /** Effort-picker receipts; an empty map renders nothing. */
+  reasoningCounts: { effort: Record<string, number>; other: number };
 }
 
 // ---------------------------------------------------------------------------
@@ -306,6 +310,7 @@ export function deriveSessionSummary(
     avgDurationMs: runs > 0 ? totalDuration / runs : null,
     optimizer: extras?.optimizerSnapshot ?? null,
     inputOptimizer: extras?.inputOptimizer ?? "none",
+    reasoningCounts: extras?.reasoningCounts ?? { effort: {}, other: 0 },
   };
 }
 
@@ -473,6 +478,22 @@ export function renderSessionSummary(summary: SessionSummary): string {
   } else {
     lines.push("  context optimizer   off (xrouter config set context_optimizer router)");
   }
+  // Effort-picker receipts: what the harness asked for on the wire,
+  // in picker terms (effort level counts; other-key requests lumped).
+  {
+    const levels = Object.entries(summary.reasoningCounts.effort);
+    if (levels.length > 0 || summary.reasoningCounts.other > 0) {
+      const parts: string[] = levels
+        .sort((a, b) => b[1] - a[1])
+        .map(([level, n]) => `${level} ×${n}`);
+      if (summary.reasoningCounts.other > 0) {
+        parts.push(`other keys ×${summary.reasoningCounts.other}`);
+      }
+      lines.push("");
+      lines.push(`  reasoning effort    ${parts.join(" · ")}`);
+    }
+  }
+
 
   return lines.join("\n");
 }
