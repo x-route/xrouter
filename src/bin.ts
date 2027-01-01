@@ -73,6 +73,11 @@ import {
   writeState,
   xrouterDir,
 } from "./project.js";
+import {
+  isSessionRefLike,
+  resolveSessionRef,
+  resumeArgsFor,
+} from "./agents/resume.js";
 import { runHarnessStep, runModelStep, runOnboarding } from "./onboarding.js";
 import {
   buildModelCandidates,
@@ -1637,6 +1642,48 @@ async function cmdXrouter(opts: {
   hintNewlyDetectedAgents();
   noteSeenAgents();
 
+  // `xrouter <session-id>`: the pre-parse stashed an id-shaped positional.
+  // Resolve it against the DEFAULT harness's own sessions — a hit appends
+  // the harness's resume flag; everything else launches fresh (the user's
+  // rule: never guess, never block).
+  let resumeArgs: string[] = [];
+  const ref = pendingSessionRef;
+  pendingSessionRef = null;
+  if (ref && isSessionRefLike(ref, agent.name)) {
+    const sessions = await Promise.race([
+      agent.listSessions?.() ?? Promise.resolve(null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+    if (sessions === null) {
+      console.error(
+        `${C.dim}[xrouter] Could not read ${agent.name} sessions — starting fresh.${C.reset}`,
+      );
+    } else {
+      const outcome = resolveSessionRef(ref, sessions);
+      if (outcome.kind === "hit") {
+        const hitArgs = resumeArgsFor(agent.name, outcome.id);
+        if (hitArgs) {
+          resumeArgs = hitArgs;
+          console.error(
+            `${C.dim}[xrouter] Resuming ${agent.name} session ${outcome.id}${outcome.title ? ` (${C.reset}${C.dim}${outcome.title}${C.reset}${C.dim})` : ""}.${C.reset}`,
+          );
+        }
+      } else if (outcome.kind === "miss") {
+        console.error(
+          `${C.dim}[xrouter] No ${agent.name} session matches '${ref}' — starting fresh.${C.reset}`,
+        );
+      } else {
+        console.error(
+          `${C.dim}[xrouter] Session id '${ref}' is ambiguous (${outcome.ids.length} matches) — starting fresh.${C.reset}`,
+        );
+      }
+    }
+  } else if (ref) {
+    console.error(
+      `${C.dim}[xrouter] '${ref}' is not a ${agent.name} session id — starting fresh.${C.reset}`,
+    );
+  }
+
   const apiBase = effectiveApiBase();
   const catalog = await loadLaunchCatalog(apiBase);
 
@@ -1657,7 +1704,7 @@ async function cmdXrouter(opts: {
   };
 
   const launchResult = await agent.launch(ctx, {
-    args: [],
+    args: resumeArgs,
     verbose: opts.verbose ?? false,
     debug: opts.debug ?? false,
     print: false,
@@ -2426,6 +2473,15 @@ function buildCli(): Command {
 // Main
 // ---------------------------------------------------------------------------
 
+/**
+ * A bare `xrouter <session-id>` positional caught by the pre-parse
+ * (main). The shape gate for EVERY known harness runs there, so a real
+ * command/flag name can never end up in here; cmdXrouter resolves it
+ * against the default harness's own sessions and either resumes the
+ * session or launches fresh.
+ */
+let pendingSessionRef: string | null = null;
+
 async function main(): Promise<void> {
   const program = buildCli();
   const argv = process.argv.slice(2);
@@ -2466,13 +2522,29 @@ async function main(): Promise<void> {
     scan.firstPositional !== null &&
     !TOP_LEVEL_COMMANDS.includes(scan.firstPositional)
   ) {
-    const suggestion = suggestCommand(scan.firstPositional, TOP_LEVEL_COMMANDS);
-    console.error(`Unknown command '${scan.firstPositional}'.`);
-    if (suggestion) {
-      console.error(`Did you mean '${suggestion}'?`);
+    const refLike = listAvailableAgents().some((a) =>
+      isSessionRefLike(scan.firstPositional!, a.name),
+    );
+    if (refLike && process.stdin.isTTY === true) {
+      // `xrouter <session-id>` — the smart launch. Stash and strip so
+      // the default action runs; cmdXrouter probes the default
+      // harness's sessions and resumes or starts fresh. Non-TTY keeps
+      // today's behavior (resume is interactive by design — a silent
+      // TUI hang in a piped shell would be the alternative).
+      pendingSessionRef = scan.firstPositional;
+      // Strip it from process.argv itself — parseAsync (below) reads the
+      // real argv, not the local slice.
+      const realIdx = process.argv.indexOf(scan.firstPositional);
+      if (realIdx !== -1) process.argv.splice(realIdx, 1);
+    } else {
+      const suggestion = suggestCommand(scan.firstPositional, TOP_LEVEL_COMMANDS);
+      console.error(`Unknown command '${scan.firstPositional}'.`);
+      if (suggestion) {
+        console.error(`Did you mean '${suggestion}'?`);
+      }
+      console.error("Run `xrouter --help` to see the available commands.");
+      process.exit(1);
     }
-    console.error("Run `xrouter --help` to see the available commands.");
-    process.exit(1);
   }
 
   // Update machinery, gcloud-style: a bounded cache probe at startup

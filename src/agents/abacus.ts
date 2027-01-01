@@ -24,6 +24,11 @@
 import { resolveDefaultModel } from "../catalog.js";
 import { readConfig } from "../project.js";
 import { hasBinary } from "./detect.js";
+import {
+  parseAbacusSessions,
+  withHarnessProbe,
+  type HarnessSession,
+} from "./resume.js";
 import { ROUTER_BADGE, stripRouterBadge } from "../proxy.js";
 import {
   ABACUS_PROVIDER_ID,
@@ -94,6 +99,14 @@ function printAbacusInstallHint(): void {
   console.error("");
 }
 
+/** The harness's own sessions, via its CLI (bounded by the caller). */
+export async function listAbacusSessions(): Promise<HarnessSession[] | null> {
+  if (!resolveAbacusBinary()) return null;
+  return withHarnessProbe("abacus", ["sessions", "--json"], (raw) =>
+    parseAbacusSessions(raw),
+  );
+}
+
 /** Resolve the abacus binary. Returns null when it is not on PATH. */
 export function resolveAbacusBinary(): string | null {
   return hasBinary("abacus") ? "abacus" : null;
@@ -101,6 +114,7 @@ export function resolveAbacusBinary(): string | null {
 
 /** The abacus session target (exported for tests). */
 export const abacusTarget: AgentSessionTarget = {
+  listSessions: listAbacusSessions,
   name: "abacus",
   resolve: () => resolveAbacusBinary(),
   printInstallHint: printAbacusInstallHint,
@@ -170,6 +184,7 @@ export const abacusTarget: AgentSessionTarget = {
 
 /** The Abacus agent plugin. */
 export const abacusAgent: Agent = {
+  listSessions: listAbacusSessions,
   name: "abacus",
   description:
     "Launch Abacus (Empero) with ModelWorks circuits as its model provider",

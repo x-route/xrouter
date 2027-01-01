@@ -29,6 +29,11 @@ import type {
 } from "../types.js";
 import { hasBinary, hasBinaryAt } from "./detect.js";
 import {
+  parseOpencodeSessions,
+  withHarnessProbe,
+  type HarnessSession,
+} from "./resume.js";
+import {
   runAgentSession,
   type AgentSessionTarget,
 } from "./session.js";
@@ -52,6 +57,18 @@ export function resolveOpencodeBinary(): { bin: string; isV2: boolean } | null {
   if (hasBinaryAt(v2Path)) return { bin: v2Path, isV2: true };
   if (hasBinary("opencode")) return { bin: "opencode", isV2: false };
   return null;
+}
+
+/** The harness's own sessions, via its CLI (bounded by the caller). */
+export async function listOpencodeSessions(): Promise<HarnessSession[] | null> {
+  // Probe the RESOLVED binary: V2 machines run opencode2 (a different
+  // CLI shape than the `opencode` on PATH — hardcoded "opencode" reads
+  // the wrong binary or nothing at all there).
+  const resolved = resolveOpencodeBinary();
+  if (!resolved) return null;
+  return withHarnessProbe(resolved.bin, ["session", "list"], (raw) =>
+    parseOpencodeSessions(raw),
+  );
 }
 
 /** Install methods for opencode, in priority order. */
@@ -240,6 +257,8 @@ export interface OpenCodeSessionTarget {
   ): OpenCodeSpawnSpec;
   /** Restore any external state (e.g. desktop service env) after exit. */
   cleanup?(): void;
+  /** The harness's own sessions, for the quit-time resume block. */
+  listSessions?(): Promise<HarnessSession[] | null>;
 }
 
 export interface OpenCodeSpawnSpec {
@@ -266,6 +285,7 @@ export async function runOpenCodeSession(
     resolve: () => target.resolve(),
     describe: (resolved) => target.describe?.(resolved),
     printInstallHint: () => target.printInstallHint(),
+    listSessions: () => target.listSessions?.() ?? Promise.resolve(null),
 
     prepare(resolved, runtime, o) {
       const config = buildOpenCodeConfig(
@@ -342,6 +362,7 @@ interface ResolvedOpencodeBinary {
 }
 
 const opencodeTarget: OpenCodeSessionTarget = {
+  listSessions: listOpencodeSessions,
   name: "opencode",
   resolve: () => resolveOpencodeBinary(),
   describe(resolved) {
@@ -362,6 +383,7 @@ const opencodeTarget: OpenCodeSessionTarget = {
 
 /** The OpenCode agent plugin. */
 export const opencodeAgent: Agent = {
+  listSessions: listOpencodeSessions,
   name: "opencode",
   description: "Launch OpenCode with ModelWorks circuits as model providers",
   binary: "opencode",
