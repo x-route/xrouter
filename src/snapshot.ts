@@ -241,8 +241,8 @@ export function snapshotToCatalog(
   snapshot: Snapshot,
   manifest: Manifest,
 ): Catalog {
-  // circuit_uid -> curated family (first claim wins; a circuit listed
-  // under two manifest families would be a manifest bug).
+  // Tier 1: circuit_uid -> curated family (first claim wins; a circuit
+  // listed under two manifest families would be a manifest bug).
   const curatedOf = new Map<string, ManifestFamily>();
   for (const family of manifest.families) {
     for (const circuit of family.circuit_versions) {
@@ -251,12 +251,26 @@ export function snapshotToCatalog(
       }
     }
   }
+  // Tier 2: dot/dash-insensitive family-id match. The snapshot derives ids
+  // from circuit slugs (`glm-5-3`), the curated manifest from readme
+  // titles (`glm-5.3`) — and the manifest is a MIX of both spellings
+  // (deepseek-v4.1-flash vs glm-4-5). An unclaimed snapshot family whose
+  // normalized id matches a curated family is the same model family; fold
+  // it in. Genuinely novel families stay unclaimed.
+  const normalizeId = (id: string) => id.toLowerCase().replace(/[.\-]/g, "");
+  const curatedByNorm = new Map<string, ManifestFamily>();
+  for (const family of manifest.families) {
+    const key = normalizeId(family.id);
+    if (!curatedByNorm.has(key)) curatedByNorm.set(key, family);
+  }
 
   const merged = new Map<string, CatalogFamily>();
   const order: string[] = [];
   for (const block of snapshot.families) {
     for (const row of block.circuits) {
-      const curated = curatedOf.get(row.circuit_uid);
+      const curated =
+        curatedOf.get(row.circuit_uid) ??
+        curatedByNorm.get(normalizeId(block.id));
       const id = curated?.id ?? block.id;
       let family = merged.get(id);
       if (!family) {
@@ -282,10 +296,7 @@ export function snapshotToCatalog(
         version_state: row.version_state,
         deprecated_at: row.deprecated_at,
         adaptor_uid: row.adaptor_uid,
-        // HEAD field name; the parked zdr_verified rename flips this line
-        // mechanically when it lands (snapshot rows carry the verified
-        // fact either way).
-        zero_data_retention: row.zdr_verified,
+        zdr_verified: row.zdr_verified,
         declared_countries: row.declared_countries ?? [],
         detected_countries: row.detected_countries ?? [],
         name: row.name,
