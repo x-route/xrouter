@@ -197,9 +197,15 @@ export function renderResumeBlock(
 ): string | null {
   const id = session.id;
   const title = session.title ? ` · ${session.title}` : "";
+  // Exit-summary section style (session_summary.ts): two-space label
+  // column at the same 22-char continuation indent the optimizer block
+  // uses, blank line before so it reads as its own section.
+  const label = `  ${C.green}session resume${C.reset}      `;
+  const wrap = "                      ";
   return [
-    `${C.green}Last ${harness} session:${C.reset} ${id}${C.dim}${title}${C.reset}`,
-    `${C.green}Resume:${C.reset}              xrouter ${id}`,
+    "",
+    `${label}${C.dim}last ${harness} session${C.reset} ${id}${C.dim}${title}${C.reset}`,
+    `${wrap}${C.green}xrouter ${id}${C.reset}`,
   ].join("\n");
 }
 
