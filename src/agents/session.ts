@@ -30,6 +30,10 @@ import {
   resolveDefaultModel,
 } from "../catalog.js";
 import { readConfig } from "../project.js";
+import {
+  renderResumeBlock,
+  type HarnessSession,
+} from "./resume.js";
 import { fetchRunFromApi } from "../history.js";
 import {
   appendMiss,
@@ -112,6 +116,11 @@ export interface AgentSessionTarget {
   printRuntime?(runtime: AgentSessionRuntime): void;
   /** Restore any external state after the child exits. */
   cleanup?(): void;
+  /**
+   * The harness's own sessions, for the quit-time resume block.
+   * Best-effort and the caller bounds it; null = "can't tell".
+   */
+  listSessions?(): Promise<HarnessSession[] | null>;
 }
 
 // ---------------------------------------------------------------------------
@@ -275,6 +284,7 @@ export async function runAgentSession(
   // Wall-clock start for the wallet-delta reconciliation at exit (#3811):
   // debits created at or after this instant belong to this session.
   const sessionStartedAt = new Date().toISOString();
+  const sessionStartedMs = Date.now();
   const profile = usageProfile();
 
   // Persistent narrative log for this session (~/.config/xrouter/logs/):
@@ -555,6 +565,54 @@ export async function runAgentSession(
     process.stderr.write(renderSessionSummary(summary) + "\n");
   } catch {
     // Ignore — the summary is cosmetic.
+  }
+
+  // Quit-time resume block: the harness keeps its own session
+  // ids — surface the freshest one so the user can `xrouter <id>` it
+  // back. Best-effort and bounded: a failed/slow probe must never
+  // change the exit outcome, same contract as the summary.
+  try {
+    const sessions = await Promise.race([
+      target.listSessions?.() ?? Promise.resolve(null),
+      // Generous bound: the probe's own exec timeout is 1500ms, and a
+      // harness list read cold right after its TUI teardown can be slow.
+      // This is exit-path cosmetic — 3s max, never a failure mode.
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+    if (process.env.XROUTER_RESUME_TRACE) {
+      console.error(
+        `[resume-trace] target=${target.name} hook=${typeof target.listSessions} probe=${sessions === null ? "null" : sessions.length} rows`,
+      );
+    }
+    if (sessions && sessions.length > 0) {
+      // Attribution: only rows updated after this launch started can be
+      // ours (a long-lived clock skew is tolerated; rows with no
+      // timestamp are preferred over stale ones only when nothing else
+      // matches).
+      // Clock-skew tolerance: a row updated before this launch began
+      // minus 5 minutes belongs to some earlier conversation.
+      const slack = 5 * 60_000;
+      const attributable = sessions.filter(
+        (a: HarnessSession) =>
+          a.updatedAtMs !== null && a.updatedAtMs >= sessionStartedMs - slack,
+      );
+      const newest =
+        attributable.length > 0
+          ? attributable.reduce((a: HarnessSession, b: HarnessSession) =>
+              (b.updatedAtMs ?? -Infinity) > (a.updatedAtMs ?? -Infinity) ? b : a,
+            )
+          : null;
+      if (process.env.XROUTER_RESUME_TRACE) {
+        console.error(
+          `[resume-trace] startMs=${sessionStartedMs} attributable=${attributable.length}/${sessions.length}`,
+        );
+      }
+      if (newest) {
+        process.stderr.write(renderResumeBlock(target.name, newest) + "\n");
+      }
+    }
+  } catch {
+    // Ignore — the block is cosmetic.
   }
 
   if (debugFd !== undefined) {

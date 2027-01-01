@@ -6,6 +6,8 @@
 
 import type { Catalog, XrouterConfig } from "../types.js";
 
+import type { HarnessSession } from "./resume.js";
+
 /** Options passed to {@link Agent.buildConfig} and {@link Agent.launch}. */
 export interface AgentContext {
   /** The local proxy port (requests to the proxy get auth injected). */
@@ -53,6 +55,14 @@ export interface Agent {
    * binary on PATH (e.g. OpenCode Desktop).
    */
   isAvailable?(): boolean;
+
+  /**
+   * The harness's own conversation sessions (NOT our shadow context
+   * sessions). Powers quit-time "here's how to resume" and the bare
+   * `xrouter <id>` smart launch. Optional — a harness without resume
+   * support simply never reports sessions.
+   */
+  listSessions?(): Promise<HarnessSession[] | null>;
 
   /** Build the tool-specific config/env from the catalog. */
   buildConfig(ctx: AgentContext): Record<string, string>;

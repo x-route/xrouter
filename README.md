@@ -98,6 +98,7 @@ xrouter models set gpt                      # exact UID, unique fuzzy match, or 
 
 ```
 xrouter                                    Launch the default agent (your default harness)
+xrouter <session-id>                       Smart resume: launch the default harness and resume that session
 xrouter init [--force]                     Run the setup wizard (harness menu + login + wallet check + model); --force resets
 
 xrouter models list [--long] [--refresh]   Models, pricing, latency, speed
@@ -159,6 +160,25 @@ xrouter --verbose                          Proxy request logging to stderr
 ```
 
 ## How it works
+
+
+### Resuming where you left off
+
+Your harness keeps its own conversation ids. When you quit, xrouter asks
+the harness for the freshest one and prints it with the exit summary:
+
+```
+Last opencode session: ses_abc123 · H2 amplitude spec review
+Resume:                xrouter ses_abc123
+```
+
+Run that line back and the default harness launches with that session
+resumed — `opencode -s <id>`, `abacus -r <id>`, the harness's own flag,
+never a shim. Unique id prefixes are accepted (abacus semantics); a miss
+or an ambiguous prefix just launches fresh with a one-line notice, and
+nothing about the resume ever blocks or changes routing. The id is also
+copied into your clipboard-ready terminal buffer — everything works piped
+from history.
 
 ### The catalog
 
