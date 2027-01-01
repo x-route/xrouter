@@ -84,11 +84,12 @@ test("opencode config: reasoning circuit marks both generations' flags", () => {
   // V2 flat flag — opencode2's SDK reads this; the effort stepper only
   // appears when set.
   assert.equal(pinned?.reasoning, true);
-  // And the stepper's values come from reasoning_options (V2's Nu→Zbe
-  // gate: reasoning alone leaves the picker list empty).
-  assert.deepEqual(pinned?.reasoning_options?.at(0), {
-    type: "effort",
-    values: ["low", "medium", "high"],
+  // And the picker's levels come from V2's models.dev-v2 shape
+  // (capabilities.reasoning.effort) — the reasoning flag alone never
+  // mints a picker entry.
+  assert.deepEqual(pinned?.capabilities?.reasoning, {
+    supported: true,
+    effort: ["low", "medium", "high"],
   });
   // V1 nested shape (opencode) stays in step.
   assert.equal(pinned?.capabilities?.reasoning?.supported, true);
@@ -96,7 +97,7 @@ test("opencode config: reasoning circuit marks both generations' flags", () => {
   // The plain member of the same family stays unmarked.
   const plain = models["glm-5-3/together/glm-plain"];
   assert.equal(plain?.reasoning, false);
-  assert.equal(plain?.reasoning_options, undefined);
+  assert.deepEqual(plain?.capabilities?.reasoning, { supported: false });
   assert.equal(plain?.capabilities?.reasoning?.supported, false);
 });
 
@@ -104,9 +105,9 @@ test("opencode config: family router row claims reasoning iff a member does", ()
   const cfg = buildOpenCodeConfig(catalogWith(true), 1234, "glm-5.3");
   const routerRow = ((cfg.providers?.["modelworks"]?.models ?? {}))["glm-5.3"];
   assert.equal(routerRow?.reasoning, true);
-  assert.deepEqual(routerRow?.reasoning_options?.at(0), {
-    type: "effort",
-    values: ["low", "medium", "high"],
+  assert.deepEqual(routerRow?.capabilities?.reasoning, {
+    supported: true,
+    effort: ["low", "medium", "high"],
   });
 });
 

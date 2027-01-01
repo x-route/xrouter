@@ -49,6 +49,8 @@ const AGENT_VERSION = buildInfo.version;
 
 /** npm package for OpenAI-compatible providers. */
 const OPENAI_COMPATIBLE_PACKAGE = "@opencode/ai/providers/openai-compatible";
+/** Effort levels offered on reasoning-capable rows (models.dev v2 shape). */
+const REASONING_EFFORTS = ["low", "medium", "high"];
 
 /** Resolve the opencode binary: prefer V2 (MCP 2.0 support), fall back to V1. */
 export function resolveOpencodeBinary(): { bin: string; isV2: boolean } | null {
@@ -119,16 +121,23 @@ export function buildOpenCodeConfig(
     const routerModel: OpenCodeModel = {
       name: `[${family.name}] Auto Route`,
       family: family.id,
+      // V2 reads the flat flag; V1 the nested capability below — one
+      // config serves both CLI generations.
       reasoning: familyReasoning,
-      reasoning_options: familyReasoning
-        ? [{ type: "effort", values: ["low", "medium", "high"] }]
-        : undefined,
       ...meta,
-      // V1 CLI shape (opencode) reads the nested capability; V2 reads
-      // the flat flag above — one config serves both generations.
+      // `capabilities.reasoning` in the models.dev v2 shape: V2 builds
+      // the effort picker's variants from these levels (Zbe → a$ chain);
+      // `supported` alone never mints a picker entry. The chosen level
+      // sets reasoningEffort → reasoning_effort in the request body,
+      // which the circuits' bridged inputs accept (llmsync PR #339).
       capabilities: {
         ...(meta.capabilities ?? {}),
-        reasoning: { supported: familyReasoning },
+        reasoning: {
+          supported: familyReasoning,
+          ...(familyReasoning
+            ? { effort: REASONING_EFFORTS }
+            : {}),
+        },
       },
     };
     const floor = familyPriceFloorForOpenCode(family);
@@ -147,14 +156,15 @@ export function buildOpenCodeConfig(
         name: circuitModelName(family.name, circuitDisplayName(circuit)),
         family: family.id,
         reasoning: circuit.reasoning === true,
-        reasoning_options:
-          circuit.reasoning === true
-            ? [{ type: "effort", values: ["low", "medium", "high"] }]
-            : undefined,
         ...meta,
         capabilities: {
           ...(meta.capabilities ?? {}),
-          reasoning: { supported: circuit.reasoning === true },
+          reasoning: {
+            supported: circuit.reasoning === true,
+            ...(circuit.reasoning === true
+              ? { effort: REASONING_EFFORTS }
+              : {}),
+          },
         },
       };
       if (circuit.pricing) {
