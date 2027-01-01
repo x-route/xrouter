@@ -22,6 +22,7 @@ import {
 import { log } from "./log.js";
 import {
   CatalogUnavailableError,
+  browseVisibleCircuits,
   formatCircuitDescription,
   formatCreditsPerMillion,
   formatLatency,
@@ -381,6 +382,7 @@ const MODELS_TABLE_NOTES = [
 async function cmdModelsList(opts: {
   long?: boolean;
   refresh?: boolean;
+  showDeprecated?: boolean;
 }): Promise<void> {
   const token = await requireToken();
   const catalog = await withSpinner("Fetching model catalog…", () =>
@@ -396,7 +398,17 @@ async function cmdModelsList(opts: {
     return;
   }
 
-  const rows = catalog.families.flatMap((family) => familyRows(family));
+  // Tombstones (DEPRECATED rows kept by the snapshot for the dead-default
+  // re-pick) are browse-clutter: only routable members show by default,
+  // and a family left empty disappears from the view.
+  const families = catalog.families
+    .map((family) => ({
+      ...family,
+      circuits: browseVisibleCircuits(family.circuits, opts.showDeprecated),
+    }))
+    .filter((family) => family.circuits.length > 0);
+
+  const rows = families.flatMap((family) => familyRows(family));
   if (rows.length === 0) {
     console.log("No models in the bundled manifest.");
     return;
@@ -406,7 +418,7 @@ async function cmdModelsList(opts: {
 
 async function cmdModelsSearch(
   query: string,
-  opts: { long?: boolean; refresh?: boolean },
+  opts: { long?: boolean; refresh?: boolean; showDeprecated?: boolean },
 ): Promise<void> {
   const token = await requireToken();
   const catalog = await withSpinner("Searching model catalog…", () =>
@@ -429,7 +441,9 @@ async function cmdModelsSearch(
 
   const rows: ModelRow[] = [];
   for (const { family, circuits } of results) {
-    rows.push(...familyRows(family, circuits));
+    rows.push(
+      ...familyRows(family, browseVisibleCircuits(circuits, opts.showDeprecated)),
+    );
   }
   printModelRows(rows, opts.long ?? false);
 }
@@ -2074,6 +2088,7 @@ function buildCli(): Command {
     .description("List models, pricing, latency, and speed")
     .option("-l, --long", "Show full model names")
     .option("--refresh", "Bypass the catalog cache")
+    .option("--show-deprecated", "Include deprecated (retired) circuits")
     .addHelpText("after", `\n${MODELS_TABLE_NOTES}`)
     .action(async (opts) => {
       requireAuth();
@@ -2085,6 +2100,7 @@ function buildCli(): Command {
     .description("Search the model catalog")
     .option("-l, --long", "Show full model names")
     .option("--refresh", "Bypass the catalog cache")
+    .option("--show-deprecated", "Include deprecated (retired) circuits")
     .addHelpText("after", `\n${MODELS_TABLE_NOTES}`)
     .action(async (query, opts) => {
       requireAuth();

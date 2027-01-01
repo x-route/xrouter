@@ -297,6 +297,7 @@ export function snapshotToCatalog(
         deprecated_at: row.deprecated_at,
         adaptor_uid: row.adaptor_uid,
         zdr_verified: row.zdr_verified,
+        zero_data_retention: row.zdr_verified,
         declared_countries: row.declared_countries ?? [],
         detected_countries: row.detected_countries ?? [],
         name: row.name,

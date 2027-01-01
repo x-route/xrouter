@@ -548,6 +548,20 @@ export function resolveDefaultModel(
   return family.id;
 }
 
+/**
+ * Browse-view filter: DEPRECATED circuits live in the catalog as dated
+ * tombstone rows (kept for the dead-default re-pick), but the shopping
+ * surfaces (`models list`/`search`) show only what you can route to.
+ * `--show-deprecated` opts back in; `models describe` never filters.
+ */
+export function browseVisibleCircuits(
+  circuits: CatalogFamily["circuits"],
+  showDeprecated = false,
+): CatalogFamily["circuits"] {
+  if (showDeprecated) return circuits;
+  return circuits.filter((c) => c.version_state !== "DEPRECATED");
+}
+
 /** Display name for a circuit model inside its family provider section. */
 export function circuitDisplayName(circuit: {
   owner_username: string;
