@@ -1209,6 +1209,8 @@ function aliasCatalog(): Catalog {
             version_state: "RUNNING",
             adaptor_uid: "ca-glm",
             zero_data_retention: true,
+            reasoning: true,
+
             declared_countries: [],
             detected_countries: [],
             name: "glm",
@@ -1518,6 +1520,17 @@ test("proxy: GET /models answers locally from the catalog", async () => {
         const [routerRow, circuitRow] = body.data;
         assert.equal(routerRow.name, "GLM 5.3");
         assert.match(routerRow.description ?? "", /alice/);
+        // Reasoning-capable rows (per the circuit's declared inputs)
+        // carry supported_parameters — abacus tags these and offers its
+        // effort stepper.
+        assert.deepEqual(
+          (routerRow as { supported_parameters?: string[] }).supported_parameters,
+          ["reasoning"],
+        );
+        assert.deepEqual(
+          (circuitRow as { supported_parameters?: string[] }).supported_parameters,
+          ["reasoning"],
+        );
         assert.equal(circuitRow.name, "alice/glm");
         assert.match(circuitRow.description ?? "", /bypasses/);
       }

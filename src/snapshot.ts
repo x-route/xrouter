@@ -48,6 +48,8 @@ export interface SnapshotCircuit {
   adaptor_uid: string | null;
   available: boolean;
   zdr_verified: boolean;
+  /** From the circuit's declared inputs (effort params bridged by llmsync). */
+  reasoning: boolean;
   declared_countries: string[];
   detected_countries: string[];
   name: string;
@@ -298,6 +300,7 @@ export function snapshotToCatalog(
         adaptor_uid: row.adaptor_uid,
         zdr_verified: row.zdr_verified,
         zero_data_retention: row.zdr_verified,
+        reasoning: row.reasoning === true,
         declared_countries: row.declared_countries ?? [],
         detected_countries: row.detected_countries ?? [],
         name: row.name,
