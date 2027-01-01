@@ -80,7 +80,7 @@ The context optimizer froze the session's settled history into 25 compartments a
 
 ## First-run setup
 
-`xrouter init` runs the setup wizard. The first menu is the **agent harness** — where other tools ask which model provider you want, xrouter is the provider, so it asks which harness you drive instead. The menu lists supported harnesses actually installed on your machine (a PATH scan; install a new harness and re-run `xrouter init --force` to rescan):
+`xrouter init` runs the setup wizard. The first menu is the **agent harness** — where other tools ask which model provider you want, xrouter is the provider, so it asks which harness you drive instead. The menu lists supported harnesses actually installed on your machine (a live PATH scan — no cached list to go stale). Install a new supported harness at any time: the next `xrouter` launch notices and prints a one-line hint (`[xrouter] New harness detected: <name>. Run 'xrouter agent set' to switch.`), and `xrouter agent set` (or re-running the wizard) switches you over. Nothing ever auto-switches or auto-installs — your saved default keeps launching until you say otherwise):
 
 1. **Pick your default agent harness** — `opencode`, `opencode-desktop`, or `abacus`, whichever are installed
 2. **Log in** to your ModelWorks account (inline OAuth, skipped when already logged in)

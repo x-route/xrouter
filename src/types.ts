@@ -251,6 +251,12 @@ export interface XrouterState {
   /** Last agent successfully launched by bare `xrouter`. */
   last_agent?: string;
   /**
+   * Installed harness names absorbed at the last launch/pick. A binary
+   * landing on PATH later shows as newly detected → one dim hint,
+   * then it joins this list. Absent = first run (absorb silently).
+   */
+  known_agents?: string[];
+  /**
    * True once the user has completed the agent step of onboarding (or
    * `agent set`). Without it a fresh config (default_agent already
    * "opencode") would make the wizard's agent step a silent no-op.

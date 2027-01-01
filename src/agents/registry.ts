@@ -54,7 +54,22 @@ export function listAvailableAgents(): Agent[] {
   return BUILTIN_AGENTS.filter(isAgentAvailable);
 }
 
+/**
+ * Harnesses installed now but absent from the last-seen set — the
+ * "you installed opencode since last time" list for the launch hint.
+ * `undefined` known = first run: nothing is new yet, absorb silently.
+ */
+
 /** Whether stdin is an interactive TTY (for the picker prompt). */
+export function newlyDetectedAgents(
+  available: Agent[],
+  known: string[] | undefined,
+): Agent[] {
+  if (!known) return [];
+  const seen = new Set(known);
+  return available.filter((a) => !seen.has(a.name));
+}
+
 export function isInteractive(): boolean {
   return process.stdin.isTTY === true;
 }

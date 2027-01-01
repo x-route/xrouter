@@ -96,6 +96,7 @@ import {
 } from "./ui/suggest.js";
 import { registerWalletCommand, walletCheckStep } from "./wallet.js";
 import {
+  newlyDetectedAgents,
   getAgent,
   isAgentAvailable,
   isInteractive,
@@ -867,8 +868,16 @@ function writeConfigEntry(key: WritableConfigKey, value: string | undefined): vo
   // completing that wizard step, so `xrouter init` doesn't re-prompt.
   if (key === "default_agent" || key === "default_circuit") {
     const state = readState();
-    if (key === "default_agent") state.onboarded_agent = true;
-    else state.onboarded_model = true;
+    if (key === "default_agent") {
+      state.onboarded_agent = true;
+      // The picker just showed the installed set — absorb it so the
+      // launch hint doesn't repeat what the user just chose between.
+      state.known_agents = Array.from(
+        new Set([...(state.known_agents ?? []), ...listAvailableAgents().map((a) => a.name)]),
+      );
+    } else {
+      state.onboarded_model = true;
+    }
     writeState(state);
   }
 }
@@ -1020,6 +1029,35 @@ function cmdConfigPath(): void {
 // ---------------------------------------------------------------------------
 // Interactive picker
 // ---------------------------------------------------------------------------
+
+/**
+ * Absorb the currently installed harnesses into state.known_agents so the
+ * newly-detected hint fires once per harness, never per run. First run
+ * (field absent) absorbs silently — everything can't be "new".
+ */
+function noteSeenAgents(): void {
+  const s = readState();
+  const union = Array.from(
+    new Set([...(s.known_agents ?? []), ...listAvailableAgents().map((a) => a.name)]),
+  );
+  if (s.known_agents?.length === union.length) return; // nothing new
+  s.known_agents = union;
+  writeState(s);
+}
+
+/**
+ * One dim stderr hint per harness that appeared on PATH since the last
+ * launch/pick. Fire-and-forget: the saved default keeps launching.
+ */
+function hintNewlyDetectedAgents(): void {
+  const s = readState();
+  const fresh = newlyDetectedAgents(listAvailableAgents(), s.known_agents);
+  for (const agent of fresh) {
+    console.error(
+      `${C.dim}[xrouter] New harness detected: ${agent.name}. Run 'xrouter agent set' to switch.${C.reset}`,
+    );
+  }
+}
 
 async function pickAgentInteractive(): Promise<string | null> {
   const available = listAvailableAgents();
@@ -1596,6 +1634,9 @@ async function cmdXrouter(opts: {
     process.exit(1);
   }
 
+  hintNewlyDetectedAgents();
+  noteSeenAgents();
+
   const apiBase = effectiveApiBase();
   const catalog = await loadLaunchCatalog(apiBase);
 
@@ -1675,6 +1716,7 @@ async function cmdAgentLaunch(
   });
 
   if (result.exitCode !== null) {
+    noteSeenAgents(); // explicitly launched — not "newly detected" next time
     process.exit(result.exitCode);
   }
 }
