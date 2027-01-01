@@ -120,6 +120,9 @@ export function buildOpenCodeConfig(
       name: `[${family.name}] Auto Route`,
       family: family.id,
       reasoning: familyReasoning,
+      reasoning_options: familyReasoning
+        ? [{ type: "effort", values: ["low", "medium", "high"] }]
+        : undefined,
       ...meta,
       // V1 CLI shape (opencode) reads the nested capability; V2 reads
       // the flat flag above — one config serves both generations.
@@ -144,6 +147,10 @@ export function buildOpenCodeConfig(
         name: circuitModelName(family.name, circuitDisplayName(circuit)),
         family: family.id,
         reasoning: circuit.reasoning === true,
+        reasoning_options:
+          circuit.reasoning === true
+            ? [{ type: "effort", values: ["low", "medium", "high"] }]
+            : undefined,
         ...meta,
         capabilities: {
           ...(meta.capabilities ?? {}),
