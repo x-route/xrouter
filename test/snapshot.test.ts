@@ -117,8 +117,7 @@ test("snapshotToCatalog: merges rows and carries curated manifest facts", () => 
 
   const running = family.circuits.find((c) => c.circuit_uid === "c-a")!;
   assert.equal(running.available, true);
-  // HEAD field carries the snapshot's verified fact until the rename lands.
-  assert.equal(running.zero_data_retention, true);
+  assert.equal(running.zdr_verified, true);
   assert.equal(running.pricing?.input_per_token, 1e-6);
   assert.equal(running.detected_countries[0], "US");
   // Curated weight from the manifest survives the sweep:
@@ -131,6 +130,37 @@ test("snapshotToCatalog: merges rows and carries curated manifest facts", () => 
   assert.equal(dead.version_state, "DEPRECATED");
   assert.equal(dead.deprecated_at, "2026-12-31T02:14:00Z");
   assert.ok(dead.error?.includes("deprecated"));
+});
+
+test("snapshotToCatalog: tier-2 dot/dash fold merges unclaimed slug families", () => {
+  // `deepseek-v4-1-flash` (slug) has no per-circuit claim, but the curated
+  // `deepseek-v4.1-flash` (readme title) normalizes identically — same
+  // model family, one entry in the catalog.
+  const curated: Manifest = {
+    version: 1,
+    families: [
+      {
+        id: "deepseek-v4.1-flash",
+        name: "DeepSeek V4.1 Flash",
+        circuit_versions: [],
+      },
+    ],
+  };
+  const merged = snapshotToCatalog(snapshotBody(), curated);
+  // The glm-5-3 snapshot block (no claims, no normalized curated match)
+  // stays unclaimed; a deepseek block would fold — assert via a crafted body.
+  const body = snapshotBody();
+  body.families = [
+    {
+      id: "deepseek-v4-1-flash",
+      name: "deepseek-v4-1-flash",
+      circuits: [body.families[0].circuits[0]],
+    },
+  ];
+  const folded = snapshotToCatalog(body, curated);
+  assert.equal(folded.families.length, 1);
+  assert.equal(folded.families[0].id, "deepseek-v4.1-flash");
+  assert.equal(folded.families[0].name, "DeepSeek V4.1 Flash");
 });
 
 test("snapshotToCatalog: manifest crosswalk reclaims slug-derived family ids", () => {
@@ -149,16 +179,18 @@ test("snapshotToCatalog: manifest crosswalk reclaims slug-derived family ids", (
     ],
   };
   const merged = snapshotToCatalog(snapshotBody(), curated);
-  assert.equal(merged.families.length, 2); // glm-5.3 curated + glm-5-3 leftover
-  const claimed = merged.families.find((f) => f.id === "glm-5.3")!;
-  assert.equal(claimed.circuits.length, 1); // only the claimed row moved
-  assert.equal(claimed.circuits[0].circuit_uid, "c-a");
-  assert.equal(claimed.circuits[0].family_id, "glm-5.3");
-  assert.equal(claimed.circuits[0].weight, 2);
-  assert.equal(claimed.name, "GLM 5.3");
-  // The unclaimed tombstone row stays in its slug-derived family.
-  const leftover = merged.families.find((f) => f.id === "glm-5-3")!;
-  assert.equal(leftover.circuits[0].circuit_uid, "c-dead");
+  // The tombstone row has no per-circuit claim, but its block id
+  // `glm-5-3` normalizes to the curated `glm-5.3` — tier 2 folds it into
+  // the same family. One family, both rows.
+  assert.equal(merged.families.length, 1);
+  const family0 = merged.families.find((f) => f.id === "glm-5.3")!;
+  assert.equal(family0.circuits.length, 2);
+  assert.equal(family0.name, "GLM 5.3");
+  const claimedRow = family0.circuits.find((c) => c.circuit_uid === "c-a")!;
+  assert.equal(claimedRow.weight, 2); // the tier-1 claim's curated weight
+  const tombstone = family0.circuits.find((c) => c.circuit_uid === "c-dead")!;
+  assert.equal(tombstone.family_id, "glm-5.3"); // folded, family_id follows
+
 });
 
 test("snapshotToCatalog: snapshot families absent from the manifest still appear", () => {
